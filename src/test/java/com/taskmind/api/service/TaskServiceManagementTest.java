@@ -339,4 +339,17 @@ class TaskServiceManagementTest {
         assertThrows(IllegalArgumentException.class, () -> new TaskService(null, clock));
         assertThrows(IllegalArgumentException.class, () -> new TaskService(new InMemoryTaskRepository(), null));
     }
+
+    /** Ajuste de NTP ou outra instância com o relógio atrasado: a edição vale e updatedAt não volta no tempo. */
+    @Test
+    void relogioQueRecuaNaoImpedeAlteracoes() {
+        add(1, 3, null);
+        add(2, 3, null);
+        clock.advance(Duration.ofSeconds(-5));
+        assertEquals(T0, service.update(1, new TaskChanges("Novo", null, null, null)).updatedAt());
+        service.addDependency(2, 1);
+        service.removeDependency(2, 1);
+        assertEquals(T0, service.view(2).updatedAt());
+        assertEquals(T0, service.transition(1, TaskStatus.COMPLETED).completedAt());
+    }
 }

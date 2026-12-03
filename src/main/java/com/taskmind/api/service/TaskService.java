@@ -158,7 +158,7 @@ public class TaskService {
         if (changed.equals(current)) {
             return view(current);
         }
-        StoredTask updated = changed.withUpdatedAt(clock.instant());
+        StoredTask updated = changed.withUpdatedAt(nowFor(current));
         repository.save(updated);
         return view(updated);
     }
@@ -202,7 +202,7 @@ public class TaskService {
                 throw InvalidTaskTransitionException.completedDependents(from, target, completedDependents);
             }
         }
-        StoredTask updated = current.withStatus(target, clock.instant());
+        StoredTask updated = current.withStatus(target, nowFor(current));
         repository.save(updated);
         return view(updated);
     }
@@ -319,7 +319,7 @@ public class TaskService {
         }
         Set<Integer> deps = new LinkedHashSet<>(current.dependsOn());
         deps.add(dependsOn);
-        StoredTask updated = current.withDependsOn(deps).withUpdatedAt(clock.instant());
+        StoredTask updated = current.withDependsOn(deps).withUpdatedAt(nowFor(current));
         repository.save(updated);
         return info(updated);
     }
@@ -337,7 +337,7 @@ public class TaskService {
         }
         Set<Integer> deps = new LinkedHashSet<>(current.dependsOn());
         deps.remove(dependsOn);
-        StoredTask updated = current.withDependsOn(deps).withUpdatedAt(clock.instant());
+        StoredTask updated = current.withDependsOn(deps).withUpdatedAt(nowFor(current));
         repository.save(updated);
         return info(updated);
     }
@@ -346,6 +346,15 @@ public class TaskService {
 
     private StoredTask require(int id) {
         return repository.findById(id).orElseThrow(() -> new TaskNotFoundException(id));
+    }
+
+    /**
+     * Instante da alteração, nunca anterior à última: o relógio pode recuar (ajuste de NTP, outra instância
+     * atrasada), e isso não pode fazer uma edição válida ser recusada.
+     */
+    private Instant nowFor(StoredTask current) {
+        Instant now = clock.instant();
+        return now.isBefore(current.updatedAt()) ? current.updatedAt() : now;
     }
 
     /** Quais de {@code ids} estão concluídas (uma consulta, sem varrer o repositório). */
