@@ -50,7 +50,7 @@ O projeto utiliza uma organização em camadas para separar responsabilidades e 
 ```text
 src/main/java/com/taskmind/api/
 ├── domain/                     regras puras, sem Spring
-│   ├── Task, PendingTasks      (PendingTasks: legado, fora da API)
+│   ├── Task
 │   ├── enums/                  TaskStatus (transições)
 │   ├── dependency/             DependencyGraph (validação e ciclos)
 │   ├── exception/              DomainException e subclasses (code, kind, details)

@@ -43,12 +43,4 @@ class TaskStatusFieldTest {
         assertEquals(original, reopened);
         assertThrows(IllegalArgumentException.class, () -> original.withStatus(TaskStatus.BLOCKED));
     }
-
-    @Test
-    void canceladaNaoApareceNaFilaDePendentes() {
-        java.util.List<Task> tasks = java.util.List.of(new Task(1, "a", 5, TaskStatus.CANCELLED),
-                new Task(2, "b", 1, false), new Task(3, "c", 3, TaskStatus.IN_PROGRESS),
-                new Task(4, "d", 4, true));
-        assertEquals(java.util.List.of(3, 2), PendingTasks.ids(tasks));
-    }
 }

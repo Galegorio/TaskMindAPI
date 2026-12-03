@@ -15,7 +15,7 @@ O domínio não conhece Spring, HTTP nem banco. As camadas externas dependem do 
 
 | Peça | Situação | Limitação |
 |---|---|---|
-| `domain/` (`Task`, `enums`, `dependency`, `exception`, `prioritization`) | Regras puras: transições de `TaskStatus`, `DependencyGraph` (ciclos com o caminho), três `PrioritizationStrategy`, `Urgency`; exceções estendem `DomainException` (`code`, `kind`, `details`) | `PendingTasks` é legado, coberto por testes mas fora da API |
+| `domain/` (`Task`, `enums`, `dependency`, `exception`, `prioritization`) | Regras puras: transições de `TaskStatus`, `DependencyGraph` (ciclos com o caminho), três `PrioritizationStrategy`, `Urgency`; exceções estendem `DomainException` (`code`, `kind`, `details`) | — |
 | `repository/` | Interface `TaskRepository` com contrato documentado e testado (`TaskRepositoryContractTest`); `StoredTask` valida suas invariantes; `InMemoryTaskRepository` só para testes e referência | — |
 | `persistence/` | `TaskEntity` e `JpaTaskRepository` sobre PostgreSQL; esquema por Flyway (`V1__tasks.sql`) com constraints e índices parciais; `@Version`; advisory lock transacional para regras entre tarefas; fechamento do grafo por `WITH RECURSIVE` | IDs ainda vêm do cliente (item 3.10) |
 | `service/TaskService` | Casos de uso transacionais (leitura `readOnly`); tempo vindo do bean `Clock`; `TaskView` e `DependencyInfo` com `blocked` derivado; usa consultas específicas (abertas, dependentes, concluídas, fechamento) | `GET /tasks` ainda lê tudo (sem paginação, item 4.10) |
