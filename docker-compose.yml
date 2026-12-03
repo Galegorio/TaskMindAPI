@@ -1,0 +1,42 @@
+# API + PostgreSQL.
+#
+#   docker compose up -d --build   # sobe os dois; a API espera o banco ficar saudável
+#   docker compose up -d db        # só o banco, para rodar a API pela IDE ou com ./mvnw (perfil dev)
+#   docker compose down            # para (os dados ficam no volume); `down -v` apaga os dados
+#
+# Variáveis vêm do .env (modelo em .env.example). Os padrões abaixo servem só para desenvolvimento local.
+name: taskmind
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: taskmind
+      POSTGRES_USER: ${DB_USERNAME:-taskmind}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-taskmind}
+    ports:
+      - "5432:5432"
+    volumes:
+      - taskmind-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/taskmind
+      DB_USERNAME: ${DB_USERNAME:-taskmind}
+      DB_PASSWORD: ${DB_PASSWORD:-taskmind}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+    ports:
+      - "${PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  taskmind-db:

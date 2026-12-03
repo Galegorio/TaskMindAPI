@@ -5,30 +5,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.taskmind.api.service.TaskService;
-import org.junit.jupiter.api.BeforeEach;
+import com.taskmind.api.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@IntegrationTest
 class TaskControllerTest {
 
     @Autowired
     private MockMvc mvc;
-
-    @Autowired
-    private TaskService service;
-
-    @BeforeEach
-    void limparEstado() {
-        service.clear();
-    }
 
     private ResultActions postTask(String json) throws Exception {
         return mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(json));
@@ -71,7 +59,9 @@ class TaskControllerTest {
     void idDuplicadoDevolve409() throws Exception {
         postTask(task(1, 3, false)).andExpect(status().isCreated());
         postTask(task(1, 4, false)).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("DuplicateTaskException"));
+                .andExpect(jsonPath("$.error").value("DuplicateTaskException"))
+                .andExpect(jsonPath("$.code").value("DUPLICATE_TASK"))
+                .andExpect(jsonPath("$.taskId").value(1));
     }
 
     @Test

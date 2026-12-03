@@ -4,8 +4,18 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/** Regra de negócio central: fila de tarefas pendentes. Sem dependências de framework. */
+/**
+ * Fila de tarefas pendentes na forma original (v0.1), sobre {@link Task}. Sem dependências de framework. Concluídas e
+ * canceladas não entram; tarefas bloqueadas por dependências não são vistas aqui (quem conhece o grafo é o serviço).
+ *
+ * <p><b>A API não usa esta classe.</b> O {@code TaskService} monta a fila com
+ * {@link com.taskmind.api.domain.prioritization.BasicPriorityStrategy}, que aplica a mesma regra sobre
+ * {@link com.taskmind.api.domain.prioritization.RankableTask} e também trata bloqueio e prazos. As duas precisam dar
+ * o mesmo resultado; o {@code PendingTasksTest} garante isso. Ao mudar a regra, mude as duas (ou remova esta).
+ */
 public final class PendingTasks {
+
+    private static final Comparator<Task> BY_PRIORITY_DESC = Comparator.comparingInt(Task::priority).reversed();
 
     private PendingTasks() {
     }
@@ -26,8 +36,8 @@ public final class PendingTasks {
         }
         return tasks.stream()
                 .map(t -> Objects.requireNonNull(t, "a lista contém uma tarefa nula"))
-                .filter(t -> !t.completed())
-                .sorted(Comparator.comparingInt(Task::priority).reversed())
+                .filter(t -> !t.status().isClosed())
+                .sorted(BY_PRIORITY_DESC)
                 .map(Task::id)
                 .toList();
     }

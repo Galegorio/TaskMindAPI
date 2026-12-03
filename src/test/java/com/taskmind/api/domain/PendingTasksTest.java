@@ -3,6 +3,10 @@ package com.taskmind.api.domain;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.taskmind.api.domain.enums.TaskStatus;
+import com.taskmind.api.domain.prioritization.BasicPriorityStrategy;
+import com.taskmind.api.domain.prioritization.RankableTask;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -79,5 +83,29 @@ class PendingTasksTest {
             }
         }
         assertEquals(esperado, PendingTasks.ids(tasks));
+    }
+
+    /**
+     * A API monta a fila com a BasicPriorityStrategy; esta classe é a forma original da mesma regra. Se uma mudar e
+     * a outra não, este teste falha.
+     */
+    @Test
+    void daOMesmoResultadoQueABasicPriorityStrategyUsadaPelaApi() {
+        Random rng = new Random(11);
+        TaskStatus[] estados = {TaskStatus.PENDING, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED, TaskStatus.CANCELLED};
+        for (int rodada = 0; rodada < 50; rodada++) {
+            List<Task> tasks = new ArrayList<>();
+            List<RankableTask> rankables = new ArrayList<>();
+            for (int i = 0; i < 200; i++) {
+                TaskStatus status = estados[rng.nextInt(estados.length)];
+                Task task = new Task(i, "Tarefa " + i, 1 + rng.nextInt(5), status);
+                tasks.add(task);
+                rankables.add(new RankableTask(String.valueOf(i), task.priority(), status, Instant.EPOCH, null, false));
+            }
+            List<Integer> daApi = BasicPriorityStrategy.INSTANCE.rank(rankables, Instant.EPOCH).stream()
+                    .map(r -> Integer.parseInt(r.id()))
+                    .toList();
+            assertEquals(daApi, PendingTasks.ids(tasks), "rodada " + rodada);
+        }
     }
 }

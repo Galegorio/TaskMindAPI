@@ -1,0 +1,11 @@
+# Finais de linha estáveis entre Windows e Linux
+* text=auto
+
+# Scripts de shell precisam de LF para rodar no Linux (CI, Docker)
+mvnw text eol=lf
+*.sh text eol=lf
+
+# Scripts do Windows
+*.cmd text eol=crlf
+
+*.jar binary
