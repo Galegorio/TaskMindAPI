@@ -4,7 +4,7 @@ Marque os itens conforme concluir. Total: **95 itens**. As versões (v0.x) estã
 `CRITERIOS_ACEITACAO.md`. Os itens das seções 2 a 11 foram detalhados a partir do plano técnico e podem ser
 ajustados; os números por seção (6, 6, 10, 10, 10, 9, 8, 10, 8, 10, 8) foram mantidos.
 
-Progresso: **57/95**. Itens *parciais* ainda não contam. Pendentes por decisão ou dependência: UUID (3.10), workspaces e segurança (6), `/api/v1` (4.2), paginação (4.10), contratos avançados (7), IA (fora do escopo), frontend (11).
+Progresso: **63/95**. Itens *parciais* ainda não contam. Pendentes por decisão ou dependência: UUID (3.10), workspaces e segurança (6), `/api/v1` (4.2), contratos avançados (7), IA (fora do escopo), frontend (11).
 
 ## 1. Planejamento — 6/6
 - [x] 1.1 Definir propósito e escopo do TaskMindAPI (`REQUISITOS.md`)
@@ -34,7 +34,7 @@ Progresso: **57/95**. Itens *parciais* ainda não contam. Pendentes por decisão
 - [x] 3.9 Remover `clear()` e limpar o banco por fixture nos testes — *`TRUNCATE` via `@Sql` na anotação `@IntegrationTest`*
 - [ ] 3.10 Migração para UUID gerado pelo servidor + `externalId` (D-04)
 
-## 4. Gerenciamento de tarefas — 8/10 (v0.3)
+## 4. Gerenciamento de tarefas — 9/10 (v0.3)
 - [x] 4.1 DTOs de entrada e saída e mapeadores (`TaskRequest`, `TaskResponse`)
 - [ ] 4.2 Prefixo `/api/v1` em todas as rotas
 - [x] 4.3 `GET /tasks/{id}` (sob `/api`; vira `/api/v1` no item 4.2)
@@ -44,7 +44,7 @@ Progresso: **57/95**. Itens *parciais* ainda não contam. Pendentes por decisão
 - [x] 4.7 `PATCH /tasks/{id}/status`
 - [x] 4.8 Campos `createdAt`, `updatedAt`, `dueAt`, `completedAt`, `description`
 - [x] 4.9 Validação de título e descrição (`@NotBlank`, `@Size` e no domínio) — *limites em `Task` (título 200, descrição 2000), usados pelos DTOs e validados também em `Task` e `StoredTask`*
-- [ ] 4.10 Listagem paginada com filtros (estado, prioridade, prazo)
+- [x] 4.10 Listagem paginada com filtros (estado, prioridade, prazo)
 
 ## 5. Priorização e dependências — 9/10 (v0.4)
 - [x] 5.1 Interface `PrioritizationStrategy`
@@ -69,33 +69,33 @@ Progresso: **57/95**. Itens *parciais* ainda não contam. Pendentes por decisão
 - [ ] 6.8 CORS por ambiente
 - [ ] 6.9 Segredos como secrets do CI e Dependabot
 
-## 7. Confiabilidade e contratos — 3/8 (v0.6)
+## 7. Confiabilidade e contratos — 5/8 (v0.6)
 - [ ] 7.1 Erro uniforme (`ProblemDetail` ou DTO com `status`, `code`, `detail`, `instance`)
 - [x] 7.2 Expandir `ApiExceptionHandler` para todos os tipos de exceção — *estende `ResponseEntityExceptionHandler`: JSON malformado, 404 de rota, 405, 415 e 500 saem no formato da API*
-- [x] 7.3 Controle otimista com `@Version` (409 em conflito) — *409 `CONCURRENT_MODIFICATION`; ainda sem `ETag`/`If-Match` para o cliente*
+- [x] 7.3 Controle otimista com `@Version` (409 em conflito) — *409 `CONCURRENT_MODIFICATION`; `ETag`/`If-Match` para o cliente (412)*
 - [ ] 7.4 Tabela `idempotency_keys` e `Idempotency-Key` na criação, gravados atomicamente com a operação
 - [ ] 7.5 Rejeitar mesma chave com conteúdo diferente
-- [ ] 7.6 Tabela `task_history` gravada na mesma transação
-- [ ] 7.7 `GET /tasks/{id}/history`
+- [x] 7.6 Tabela `task_history` gravada na mesma transação — *sem o responsável, que depende da autenticação (seção 6)*
+- [x] 7.7 `GET /tasks/{id}/history`
 - [x] 7.8 Springdoc OpenAPI e Swagger UI — *desligados no perfil `prod`*
 
-## 8. Testes e desempenho — 4/10 (v0.6)
+## 8. Testes e desempenho — 6/10 (v0.6)
 - [ ] 8.1 Testes unitários do domínio e serviços com Mockito
 - [x] 8.2 Testes de controller com MockMvc (formatos, códigos HTTP, casos inválidos)
 - [x] 8.3 Testes de integração com Testcontainers — *todos os testes Spring rodam contra PostgreSQL 16*
 - [ ] 8.4 Testes de concorrência com `ExecutorService` — *parcial: `TaskServiceConcurrencyTest` com PostgreSQL real (ciclo em anel, concluir × reabrir, excluir × depender); falta cobrir o controller*
 - [x] 8.5 JaCoCo com limite mínimo de cobertura — *95% das linhas, 90% dos ramos, no `verify`*
-- [ ] 8.6 SpotBugs no build
+- [x] 8.6 SpotBugs no build — *exceções pontuais e justificadas em `config/spotbugs-exclude.xml`*
 - [ ] 8.7 Benchmarks JMH (priorização e detecção de ciclos)
 - [ ] 8.8 Teste de carga HTTP
 - [x] 8.9 Ordenação no banco ou fora da seção crítica — *a ordenação roda fora da seção crítica, sobre cópias*
-- [ ] 8.10 CI: integração, cobertura e análise estática — *parcial: o CI roda Checkstyle, testes e cobertura e constrói a imagem; os testes de integração (Testcontainers) já rodam nele; falta SpotBugs (8.6)*
+- [x] 8.10 CI: integração, cobertura e análise estática
 
-## 9. Infraestrutura — 6/8 (v0.7)
+## 9. Infraestrutura — 7/8 (v0.7)
 - [x] 9.1 Spring Boot Actuator: liveness e readiness
-- [ ] 9.2 Logs estruturados (SLF4J + Logback, formato JSON em produção)
+- [x] 9.2 Logs estruturados (SLF4J + Logback, formato JSON em produção)
 - [ ] 9.3 Métricas com Micrometer
-- [x] 9.4 Perfis `dev` e `prod` completos — *perfis `dev` e `prod`; sem logs estruturados*
+- [x] 9.4 Perfis `dev` e `prod` completos — *`prod` com logs em JSON*
 - [x] 9.5 `Dockerfile`
 - [x] 9.6 `docker-compose.yml` completo (API + banco) — *a API espera o healthcheck do banco*
 - [x] 9.7 Exposição controlada de `/actuator` e `/swagger-ui` — *`prod` expõe só `health` e desliga o OpenAPI*

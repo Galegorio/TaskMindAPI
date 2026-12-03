@@ -1,6 +1,7 @@
 package com.taskmind.api.domain;
 
 import com.taskmind.api.domain.enums.TaskStatus;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Tarefa. Imutável e sempre válida: a validação acontece na construção.
@@ -32,9 +33,7 @@ public record Task(int id, String title, int priority, TaskStatus status) {
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("title não pode ser vazio");
         }
-        if (title.indexOf('\u0000') >= 0) {
-            throw new IllegalArgumentException("title não pode conter o caractere NUL");
-        }
+        requireStorable("title", title);
         if (title.length() > MAX_TITLE_LENGTH) {
             throw new IllegalArgumentException(
                     "title deve ter até " + MAX_TITLE_LENGTH + " caracteres (recebido " + title.length() + ")");
@@ -51,6 +50,21 @@ public record Task(int id, String title, int priority, TaskStatus status) {
     /** Forma original: {@code completed=true} vira COMPLETED; {@code false} vira PENDING. */
     public Task(int id, String title, int priority, boolean completed) {
         this(id, title, priority, completed ? TaskStatus.COMPLETED : TaskStatus.PENDING);
+    }
+
+    /**
+     * Recusa texto que o banco não guarda como veio: o caractere NUL e Unicode inválido (metade de um par substituto,
+     * que seria gravada como {@code ?}).
+     *
+     * @throws IllegalArgumentException texto inválido
+     */
+    public static void requireStorable(String field, String text) {
+        if (text.indexOf('\u0000') >= 0) {
+            throw new IllegalArgumentException(field + " não pode conter o caractere NUL");
+        }
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
+            throw new IllegalArgumentException(field + " contém Unicode inválido");
+        }
     }
 
     /** Derivado de {@code status}: a tarefa está concluída. */

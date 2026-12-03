@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.3.5</version>
+    <version>4.1.3</version>
     <relativePath/>
   </parent>
 
@@ -20,12 +20,11 @@
   <properties>
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <springdoc.version>2.6.0</springdoc.version>
-    <jackson-databind-nullable.version>0.2.6</jackson-databind-nullable.version>
-    <!-- Acima do 1.19.x do Spring Boot 3.3: as versões antigas falam a API 1.32 do Docker, recusada pelo Docker 29+ -->
-    <testcontainers.version>1.21.4</testcontainers.version>
+    <springdoc.version>3.1.1</springdoc.version>
+    <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
     <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
     <checkstyle.version>10.21.4</checkstyle.version>
+    <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
     <jacoco.version>0.8.14</jacoco.version>
     <!-- Cobertura mínima de linhas e de ramos; o build falha abaixo disto (mvn verify) -->
     <jacoco.minimum.line>0.95</jacoco.minimum.line>
@@ -35,7 +34,7 @@
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-web</artifactId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -51,8 +50,8 @@
       <artifactId>spring-boot-starter-data-jpa</artifactId>
     </dependency>
     <dependency>
-      <groupId>org.flywaydb</groupId>
-      <artifactId>flyway-core</artifactId>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-flyway</artifactId>
     </dependency>
     <dependency>
       <groupId>org.flywaydb</groupId>
@@ -76,7 +75,7 @@
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-test</artifactId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- Testes de integração contra um PostgreSQL real, em container -->
@@ -87,12 +86,12 @@
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
-      <artifactId>junit-jupiter</artifactId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
-      <artifactId>postgresql</artifactId>
+      <artifactId>testcontainers-postgresql</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -135,6 +134,27 @@
           <execution>
             <id>checkstyle</id>
             <phase>validate</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Análise estática de bugs: roda no verify e falha em qualquer achado -->
+      <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <version>${spotbugs-plugin.version}</version>
+        <configuration>
+          <effort>Max</effort>
+          <threshold>Medium</threshold>
+          <excludeFilterFile>${project.basedir}/config/spotbugs-exclude.xml</excludeFilterFile>
+        </configuration>
+        <executions>
+          <execution>
+            <id>spotbugs</id>
+            <phase>verify</phase>
             <goals>
               <goal>check</goal>
             </goals>

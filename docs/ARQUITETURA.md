@@ -17,11 +17,11 @@ O domínio não conhece Spring, HTTP nem banco. As camadas externas dependem do 
 |---|---|---|
 | `domain/` (`Task`, `enums`, `dependency`, `exception`, `prioritization`) | Regras puras: transições de `TaskStatus`, `DependencyGraph` (ciclos com o caminho), três `PrioritizationStrategy`, `Urgency`; exceções estendem `DomainException` (`code`, `kind`, `details`) | — |
 | `repository/` | Interface `TaskRepository` com contrato documentado e testado (`TaskRepositoryContractTest`); `StoredTask` valida suas invariantes; `InMemoryTaskRepository` só para testes e referência | — |
-| `persistence/` | `TaskEntity` e `JpaTaskRepository` sobre PostgreSQL; esquema por Flyway (`V1__tasks.sql`) com constraints e índices parciais; `@Version`; advisory lock transacional para regras entre tarefas; fechamento do grafo por `WITH RECURSIVE` | IDs ainda vêm do cliente (item 3.10) |
-| `service/TaskService` | Casos de uso transacionais (leitura `readOnly`); tempo vindo do bean `Clock`; `TaskView` e `DependencyInfo` com `blocked` derivado; usa consultas específicas (abertas, dependentes, concluídas, fechamento) | `GET /tasks` ainda lê tudo (sem paginação, item 4.10) |
-| `web/` | DTOs de entrada e saída (`TaskResponse`, `DependencyResponse`, `RankResponse`); Bean Validation com os limites do domínio | Prefixo `/api` (ainda não `/api/v1`); sem paginação |
+| `persistence/` | `TaskEntity` e `JpaTaskRepository` sobre PostgreSQL; esquema por Flyway (`V1__tasks.sql`, `V2__task_history.sql`) com constraints e índices parciais; `@Version`; advisory lock transacional para regras entre tarefas; fechamento do grafo por `WITH RECURSIVE` | IDs ainda vêm do cliente (item 3.10) |
+| `service/TaskService` | Casos de uso transacionais (leitura `readOnly`); tempo vindo do bean `Clock`; `TaskView` e `DependencyInfo` com `blocked` derivado; usa consultas específicas (abertas, dependentes, concluídas, fechamento) | `GET /tasks` sem parâmetros ainda lê tudo |
+| `web/` | DTOs de entrada e saída (`TaskResponse`, `DependencyResponse`, `RankResponse`); Bean Validation com os limites do domínio | Prefixo `/api` (ainda não `/api/v1`) |
 | `ApiExceptionHandler` | Estende `ResponseEntityExceptionHandler`: todo erro (negócio, validação, JSON malformado, rota, método, 500) sai com `error`, `code` e `message` | Formato próprio, ainda não `ProblemDetail` (item 7.1) |
-| Build e entrega | Maven Wrapper, Checkstyle, JaCoCo (limite mínimo), OpenAPI fora de `prod`, CI com `verify` (testes contra PostgreSQL via Testcontainers), imagem Docker e `docker-compose.yml` | Sem SpotBugs (item 8.6) |
+| Build e entrega | Maven Wrapper, Checkstyle, SpotBugs, JaCoCo (limite mínimo), OpenAPI fora de `prod`, CI com `verify` (testes contra PostgreSQL via Testcontainers), imagem Docker e `docker-compose.yml` | — |
 
 ## 3. Estrutura alvo
 

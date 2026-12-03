@@ -2,6 +2,7 @@ package com.taskmind.api.repository;
 
 import com.taskmind.api.domain.enums.TaskStatus;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
@@ -22,6 +23,7 @@ public class InMemoryTaskRepository implements TaskRepository {
 
     /** {@link LinkedHashMap}: guarda a ordem de cadastro, que o contrato exige. */
     private final Map<Integer, StoredTask> tasks = new LinkedHashMap<>();
+    private final List<TaskEvent> history = new ArrayList<>();
 
     @Override
     public synchronized Optional<StoredTask> findById(int id) {
@@ -36,6 +38,26 @@ public class InMemoryTaskRepository implements TaskRepository {
     @Override
     public synchronized List<StoredTask> findOpen() {
         return tasks.values().stream().filter(s -> !s.task().status().isClosed()).toList();
+    }
+
+    @Override
+    public synchronized List<StoredTask> find(TaskFilter filter, int offset, int limit) {
+        return tasks.values().stream().filter(filter::matches).skip(offset).limit(limit).toList();
+    }
+
+    @Override
+    public synchronized long count(TaskFilter filter) {
+        return tasks.values().stream().filter(filter::matches).count();
+    }
+
+    @Override
+    public synchronized void appendHistory(List<TaskEvent> events) {
+        history.addAll(events);
+    }
+
+    @Override
+    public synchronized List<TaskEvent> findHistory(int taskId) {
+        return history.stream().filter(e -> e.taskId() == taskId).toList();
     }
 
     @Override

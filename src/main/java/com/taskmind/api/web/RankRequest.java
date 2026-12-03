@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,6 +36,11 @@ public record RankRequest(
      * do servidor; acima disto o cliente deve dividir o lote.
      */
     public static final int MAX_TASKS = 10_000;
+
+    /** Copia a lista tolerando nulos: quem os recusa, com a mensagem certa, é o Bean Validation. */
+    public RankRequest {
+        tasks = tasks == null ? null : Collections.unmodifiableList(new ArrayList<>(tasks));
+    }
 
     RankStrategy strategyOrDefault() {
         return strategy == null ? RankStrategy.CONTEXTUAL : strategy;

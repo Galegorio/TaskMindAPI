@@ -36,6 +36,18 @@ public interface TaskRepository {
     /** Tarefas abertas ({@code PENDING} ou {@code IN_PROGRESS}), na ordem de cadastro. */
     List<StoredTask> findOpen();
 
+    /** Até {@code limit} tarefas que passam no filtro, a partir da posição {@code offset}, na ordem de cadastro. */
+    List<StoredTask> find(TaskFilter filter, int offset, int limit);
+
+    /** Quantas tarefas passam no filtro. */
+    long count(TaskFilter filter);
+
+    /** Acrescenta entradas ao histórico, na transação corrente. */
+    void appendHistory(List<TaskEvent> events);
+
+    /** Histórico da tarefa, do mais antigo ao mais recente (continua disponível depois da exclusão). */
+    List<TaskEvent> findHistory(int taskId);
+
     /** Se existe tarefa com esse id. */
     boolean existsById(int id);
 

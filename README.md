@@ -2,10 +2,10 @@
 
 [![API - CI](https://github.com/Galegorio/TaskMindAPI/actions/workflows/api.yml/badge.svg)](https://github.com/Galegorio/TaskMindAPI/actions/workflows/api.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-blue)
-![Spring Boot 3.3](https://img.shields.io/badge/Spring%20Boot-3.3-brightgreen)
+![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-brightgreen)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)](LICENSE)
 
-**Uma API REST para gerenciamento de tarefas, desenvolvida com Java 17 e Spring Boot 3.**
+**Uma API REST para gerenciamento de tarefas, desenvolvida com Java 17 e Spring Boot 4.**
 
 O TaskMind API é um projeto focado na construção de uma API backend para gerenciamento e consulta de tarefas. Seu objetivo é aplicar conceitos de desenvolvimento de software, arquitetura em camadas, encapsulamento das regras de negócio, validação de dados e testes automatizados.
 
@@ -31,7 +31,7 @@ O projeto prioriza uma separação clara de responsabilidades, mantendo as regra
 | Tecnologia | Aplicação |
 |---|---|
 | Java 17 | Linguagem principal |
-| Spring Boot 3 | Framework backend |
+| Spring Boot 4 | Framework backend |
 | Maven | Gerenciamento de dependências e build |
 | Spring Web | Construção da API REST |
 | Bean Validation | Validação de entradas |
@@ -40,7 +40,7 @@ O projeto prioriza uma separação clara de responsabilidades, mantendo as regra
 | Flyway | Migrações versionadas do esquema |
 | Spring Boot Actuator | Saúde (liveness/readiness) |
 | JUnit 5 / MockMvc / Testcontainers | Testes automatizados, com PostgreSQL real |
-| Checkstyle / JaCoCo | Estilo e cobertura mínima no build |
+| Checkstyle / SpotBugs / JaCoCo | Estilo, análise de bugs e cobertura mínima no build |
 | Docker / Compose / GitHub Actions | Imagem, ambiente local e integração contínua |
 
 ## Arquitetura
@@ -123,7 +123,7 @@ cd TaskMindAPI
 
 ```bash
 ./mvnw test      # só os testes (o Testcontainers sobe um PostgreSQL descartável)
-./mvnw verify    # o mesmo que o CI: Checkstyle + testes + cobertura mínima
+./mvnw verify    # o mesmo que o CI: Checkstyle + testes + cobertura mínima + SpotBugs
 ```
 
 ### Iniciando a aplicação
@@ -205,7 +205,7 @@ Algumas decisões foram tomadas para priorizar simplicidade, previsibilidade e f
 - **Estratégias de priorização:** cada consumidor escolhe a ordem (`BASIC`, `DEADLINE`, `CONTEXTUAL`) sem alterar o núcleo.
 - **Tempo injetável:** um único bean `Clock` é a fonte de tempo; os testes fixam o relógio.
 - **Tratamento consistente de erros:** toda exceção de negócio estende `DomainException`, que define o `code` e o tipo (`404` não encontrado, `409` conflito, `422` regra violada). Entrada que não pode ser interpretada (JSON malformado, tipo errado, instante inválido) recebe `400`; entrada bem formada que viola uma regra, `422`. Falhas inesperadas viram `500` sem expor detalhes.
-- **Qualidade automatizada:** Checkstyle e cobertura mínima (95% das linhas, 90% dos ramos) quebram o build; o CI roda o `verify` e constrói a imagem Docker.
+- **Qualidade automatizada:** Checkstyle, SpotBugs e cobertura mínima (95% das linhas, 90% dos ramos) quebram o build; o CI roda o `verify` e constrói a imagem Docker.
 - **Versionamento `0.x`:** o contrato ainda pode mudar até o `/api/v1` ser congelado (ver [ROADMAP](docs/ROADMAP.md)).
 
 ## Testes
@@ -221,7 +221,7 @@ A execução pode ser realizada com `./mvnw test`; o relatório de cobertura fic
 
 ## Limitações atuais
 
-- Ainda não há autenticação, workspaces nem paginação.
+- Ainda não há autenticação nem workspaces.
 - Os IDs das tarefas ainda são escolhidos pelo cliente (UUID gerado pelo servidor está no roadmap, item 3.10).
 - As rotas usam o prefixo `/api` (o `/api/v1` está no [plano de desenvolvimento](docs/ROADMAP.md)).
 

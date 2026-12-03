@@ -16,7 +16,8 @@ import java.util.Set;
  *   <li>{@code completedAt} existe se, e somente se, a tarefa está {@link TaskStatus#COMPLETED};
  *   <li>{@code updatedAt} não é anterior a {@code createdAt};
  *   <li>{@code dependsOn} não tem nulos nem o id da própria tarefa;
- *   <li>{@code description} tem até {@link Task#MAX_DESCRIPTION_LENGTH} caracteres e nenhum caractere NUL;
+ *   <li>{@code description} tem até {@link Task#MAX_DESCRIPTION_LENGTH} caracteres e nenhum caractere NUL ou Unicode
+ *       inválido;
  *   <li>{@code dueAt} fica entre {@link #MIN_INSTANT} e {@link #MAX_INSTANT};
  *   <li>todos os instantes têm precisão de <b>microssegundos</b> (o que o PostgreSQL guarda): frações menores são
  *       descartadas na construção, então o que a API devolve é exatamente o que fica gravado.
@@ -47,12 +48,11 @@ public record StoredTask(Task task, String description, Instant createdAt, Insta
             throw new IllegalArgumentException("description deve ter até " + Task.MAX_DESCRIPTION_LENGTH
                     + " caracteres (recebido " + description.length() + ")");
         }
-        if (description != null && description.indexOf('\u0000') >= 0) {
-            throw new IllegalArgumentException("description não pode conter o caractere NUL");
+        if (description != null) {
+            Task.requireStorable("description", description);
         }
-        if (dueAt != null && (dueAt.isBefore(MIN_INSTANT) || dueAt.isAfter(MAX_INSTANT))) {
-            throw new IllegalArgumentException("dueAt deve estar entre " + MIN_INSTANT + " e " + MAX_INSTANT
-                    + " (recebido " + dueAt + ")");
+        if (dueAt != null) {
+            requireInRange("dueAt", dueAt);
         }
         createdAt = micros(createdAt);
         updatedAt = micros(updatedAt);
@@ -78,6 +78,13 @@ public record StoredTask(Task task, String description, Instant createdAt, Insta
             copy.add(dep);
         }
         dependsOn = Collections.unmodifiableSet(copy);
+    }
+
+    static void requireInRange(String field, Instant instant) {
+        if (instant.isBefore(MIN_INSTANT) || instant.isAfter(MAX_INSTANT)) {
+            throw new IllegalArgumentException(field + " deve estar entre " + MIN_INSTANT + " e " + MAX_INSTANT
+                    + " (recebido " + instant + ")");
+        }
     }
 
     private static Instant micros(Instant instant) {

@@ -17,7 +17,7 @@ algoritmos e testes que ele já tem permanecem. A integração entra primeiro em
 ## 3. Primeira integração: ranking sem persistência
 
 1. O Logistics reúne os pedidos elegíveis.
-2. Converte cada pedido em uma tarefa genérica e chama `POST /api/v1/prioritization/rank`.
+2. Converte cada pedido em uma tarefa genérica e chama `POST /api/prioritization/rank`.
 3. Recebe o ranking genérico.
 4. Aplica suas regras especializadas (rota, capacidade, disponibilidade, distribuição).
 
@@ -29,14 +29,13 @@ parte do processamento local.
 
 | Pedido (Logistics) | Tarefa (API) | Observação |
 |---|---|---|
-| `id` | `externalId` | Chave de correlação |
-| `title` | `title` | |
+| `id` | `id` | Chave de correlação |
 | `priority` (1–5) | `priority` | Mesma escala |
 | `deadline` (minutos) | `dueAt` (Instant) | Exige uma **época de referência** configurável: `dueAt = época + deadline min` |
 | `created_at` (minutos) | `createdAt` | Mesma época |
-| `dependencies` | dependências por `externalId` | |
+| `dependencies` | `blocked` | Verdadeiro se alguma não foi entregue |
 | `status` | `status` | `pending/assigned/in_transit` → `PENDING`/`IN_PROGRESS`; `delivered` → `COMPLETED`; `cancelled` → `CANCELLED`; `blocked` é derivado |
-| `weight`, `destination` | não enviados | Conceitos do Logistics |
+| `title`, `weight`, `destination` | não enviados | Não afetam o ranking da API |
 
 A janela de urgência do ranking da API deve ser a mesma do Logistics (`TASKMIND_URGENT_WINDOW`), senão as
 duas ordens divergem por configuração e não por defeito. O endpoint de ranking aceita a janela e o "agora" como

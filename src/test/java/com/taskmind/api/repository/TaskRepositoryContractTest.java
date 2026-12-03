@@ -71,6 +71,30 @@ public abstract class TaskRepositoryContractTest {
     }
 
     @Test
+    void findFiltraEPagina() {
+        for (int id = 1; id <= 5; id++) {
+            repo.save(stored(id, id % 2 + 1).withDetails(null, id > 3 ? null : T0.plusSeconds(id)));
+        }
+        repo.save(withStatus(6, TaskStatus.COMPLETED));
+        TaskFilter todas = new TaskFilter(null, null, null);
+        assertEquals(List.of(3, 4), repo.find(todas, 2, 2).stream().map(s -> s.task().id()).toList());
+        assertEquals(6, repo.count(todas));
+        TaskFilter combinado = new TaskFilter(TaskStatus.PENDING, 2, T0.plusSeconds(3));
+        assertEquals(List.of(1), repo.find(combinado, 0, 10).stream().map(s -> s.task().id()).toList());
+        assertEquals(1, repo.count(combinado));
+        assertThrows(IllegalArgumentException.class, () -> new TaskFilter(TaskStatus.BLOCKED, null, null));
+    }
+
+    @Test
+    void historicoGuardaAOrdemESeparaAsTarefas() {
+        List<TaskEvent> da1 = List.of(TaskEvent.created(stored(1, 3)), TaskEvent.deleted(1, T0));
+        repo.appendHistory(da1);
+        repo.appendHistory(List.of(TaskEvent.deleted(2, T0)));
+        assertEquals(da1, repo.findHistory(1));
+        assertEquals(List.of(), repo.findHistory(9));
+    }
+
+    @Test
     void saveSubstituiMantendoAPosicao() {
         repo.save(stored(1, 1));
         repo.save(stored(2, 1));

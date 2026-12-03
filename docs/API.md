@@ -8,11 +8,12 @@ Base: `http://localhost:8080/api`. Corpo e respostas em JSON. Os dados ficam no 
 |---|---|---|---|
 | GET | `/health` | Verifica se a API responde | 200 `{"status":"ok"}` |
 | POST | `/tasks` | Cadastra uma tarefa | 201 com a tarefa |
-| GET | `/tasks` | Lista as tarefas na ordem de cadastro | 200 |
+| GET | `/tasks` | Lista as tarefas na ordem de cadastro; aceita filtros e paginação | 200 |
 | GET | `/tasks/{id}` | Consulta uma tarefa | 200 |
 | PATCH | `/tasks/{id}` | Altera título, prioridade, descrição e/ou prazo | 200 com a tarefa |
 | DELETE | `/tasks/{id}` | Exclui a tarefa (409 se outras dependem dela) | 204 |
 | PATCH | `/tasks/{id}/status` | Muda o estado da tarefa | 200 com a tarefa |
+| GET | `/tasks/{id}/history` | Histórico da tarefa, disponível mesmo depois da exclusão | 200 |
 | GET | `/tasks/pending` | IDs das pendentes; padrão: prioridade decrescente | 200 `[102,104,101,105]` |
 | GET | `/tasks/urgent` | IDs das pendentes com prazo na janela de urgência (inclui atrasadas) | 200 |
 | GET | `/tasks/overdue` | IDs das abertas com prazo vencido, do prazo mais antigo ao mais recente | 200 |
@@ -48,6 +49,37 @@ Resposta (a mesma de `GET /tasks`, `GET /tasks/{id}`, `PATCH`):
 - `blocked` é derivado: a tarefa está aberta e tem dependência pendente.
 - `createdAt` e `updatedAt` são do servidor. `updatedAt` muda em edição, mudança de estado e ao adicionar ou
   remover dependência da tarefa.
+
+## GET /tasks
+
+Sem parâmetros, devolve todas as tarefas. Com qualquer um dos parâmetros abaixo, devolve uma página:
+
+| Parâmetro | Significado |
+|---|---|
+| `status` | Estado gravado (`BLOCKED` é derivado e retorna 422) |
+| `priority` | Prioridade exata |
+| `dueBefore` | Só tarefas com prazo anterior a este instante (ISO-8601) |
+| `page` | Número da página, a partir de 0 (padrão 0) |
+| `size` | Tarefas por página, de 1 a 500 (padrão 50) |
+
+O cabeçalho `X-Total-Count` traz o total que passa no filtro, somando todas as páginas.
+
+## Edição sem sobrescrever a de outra pessoa
+
+Toda resposta com uma tarefa traz o cabeçalho `ETag`, que muda quando algo visível da tarefa muda. Envie-o em `If-Match`
+no `PATCH /tasks/{id}`, no `PATCH /tasks/{id}/status` ou no `DELETE /tasks/{id}`: se a tarefa mudou desde a leitura, a
+resposta é 412 `TASK_CHANGED` e nada é gravado. Se a outra edição for simultânea,
+a resposta pode ser 409 `CONCURRENT_MODIFICATION`: nos dois casos, releia a tarefa. Sem `If-Match`, vale a última gravação.
+
+## GET /tasks/{id}/history
+
+```json
+[{"at": "2026-12-02T12:00:00Z", "type": "CREATED", "field": null, "oldValue": null, "newValue": null},
+ {"at": "2026-12-02T13:00:00Z", "type": "CHANGED", "field": "status", "oldValue": "PENDING", "newValue": "COMPLETED"}]
+```
+
+`type` é `CREATED`, `CHANGED` (uma entrada por campo) ou `DELETED`. Título e descrição aparecem sem os valores, para o
+histórico não guardar texto que foi apagado. Mudanças anteriores a este recurso não aparecem.
 
 ## PATCH /tasks/{id}
 
@@ -173,7 +205,9 @@ fazer), `message` (legível) e, quando houver, campos extras. Erros de entrada t
 | Tarefa concluída ou cancelada recebendo dependência | 409 | `{"error":"InvalidDependencyException","code":"INVALID_DEPENDENCY","message":"...","reason":"CLOSED_TASK","taskId":1,"dependencyId":2,"status":"COMPLETED"}` |
 | Reabrir tarefa com dependentes concluídas | 409 | `{"error":"InvalidTaskTransitionException","code":"INVALID_TASK_TRANSITION","message":"...","from":"COMPLETED","to":"PENDING","reason":"COMPLETED_DEPENDENTS","dependents":[2]}` |
 | A tarefa foi alterada por outra requisição ao mesmo tempo (releia e tente de novo) | 409 | `{"error":"ConcurrentModification","code":"CONCURRENT_MODIFICATION","message":"..."}` |
+| `If-Match` de uma versão antiga da tarefa | 412 | `{"error":"TaskChangedException","code":"TASK_CHANGED","message":"...","taskId":1}` |
 | O banco recusou a gravação por uma restrição (ex.: duas criações simultâneas com o mesmo ID) | 409 | `{"error":"DataConflict","code":"DATA_CONFLICT","message":"..."}` (detalhes só no log) |
+| Sem conexão com o banco (tente de novo) | 503 | `{"error":"ServiceUnavailable","code":"DATABASE_UNAVAILABLE","message":"..."}` |
 | Autodependência, duplicata ou dependência inexistente | 422 | `{"error":"InvalidDependencyException","code":"INVALID_DEPENDENCY","message":"1 depende de 99, que não existe","reason":"UNKNOWN_DEPENDENCY","taskId":1,"dependencyId":99}` |
 | Rota inexistente, método ou tipo de conteúdo não suportado | 404 / 405 / 415 | `{"error":"MethodNotAllowed","code":"METHOD_NOT_ALLOWED","message":"..."}` (o 405 traz o cabeçalho `Allow`) |
 | Falha inesperada no servidor | 500 | `{"error":"InternalError","code":"INTERNAL_ERROR","message":"erro interno; tente novamente mais tarde"}` (detalhes só no log) |
@@ -183,6 +217,9 @@ Em mensagens de entrada, valores com mais de 100 caracteres são cortados.
 
 Em `INVALID_DEPENDENCY`, `reason` diz o motivo: `SELF_DEPENDENCY`, `DUPLICATE`, `UNKNOWN_TASK` ou
 `UNKNOWN_DEPENDENCY` (422), ou `CLOSED_TASK` (409).
+
+Campo desconhecido no corpo (ex.: `"titel"`) dá 400, assim como número no lugar do nome de um estado ou estratégia
+(ex.: `"status": 3`).
 
 Números são estritos: valor com casas decimais em campo inteiro (ex.: `"priority": 3.7`) dá 400 em vez de ser
 truncado.

@@ -11,4 +11,8 @@ import java.util.List;
  * @param ranked   ids ordenados
  */
 public record RankResponse(RankStrategy strategy, Instant now, List<String> ranked) {
+
+    public RankResponse {
+        ranked = List.copyOf(ranked);
+    }
 }

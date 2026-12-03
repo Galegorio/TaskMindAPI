@@ -1,8 +1,12 @@
 package com.taskmind.api.web;
 
 import com.taskmind.api.domain.Task;
+import com.taskmind.api.domain.enums.TaskStatus;
 import com.taskmind.api.domain.prioritization.Urgency;
+import com.taskmind.api.repository.TaskFilter;
+import com.taskmind.api.service.TaskPage;
 import com.taskmind.api.service.TaskService;
+import com.taskmind.api.service.TaskView;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
@@ -10,13 +14,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -30,6 +39,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api")
 public class TaskController {
+
+    static final String TOTAL_HEADER = "X-Total-Count";
+    private static final int DEFAULT_PAGE_SIZE = 50;
 
     private final TaskService service;
 
@@ -49,9 +61,33 @@ public class TaskController {
         return TaskResponse.from(service.create(task, request.description(), request.dueAt()));
     }
 
+    /**
+     * Tarefas na ordem de cadastro. Sem parâmetros, devolve todas. Com qualquer um deles, devolve uma página (padrão: a
+     * primeira, com 50 tarefas). O total, somando as páginas, vem em {@code X-Total-Count}.
+     */
     @GetMapping("/tasks")
-    public List<TaskResponse> list() {
-        return service.listViews().stream().map(TaskResponse::from).toList();
+    public ResponseEntity<List<TaskResponse>> list(
+            @RequestParam(name = "status", required = false) TaskStatus status,
+            @RequestParam(name = "priority", required = false) Integer priority,
+            @RequestParam(name = "dueBefore", required = false) Instant dueBefore,
+            @RequestParam(name = "page", required = false) Integer page,
+            @RequestParam(name = "size", required = false) Integer size) {
+        TaskPage result;
+        if (Stream.of(status, priority, dueBefore, page, size).allMatch(Objects::isNull)) {
+            List<TaskView> all = service.listViews();
+            result = new TaskPage(all, all.size());
+        } else {
+            result = service.search(new TaskFilter(status, priority, dueBefore), page == null ? 0 : page,
+                    size == null ? DEFAULT_PAGE_SIZE : size);
+        }
+        return ResponseEntity.ok().header(TOTAL_HEADER, String.valueOf(result.total()))
+                .body(result.tasks().stream().map(TaskResponse::from).toList());
+    }
+
+    /** Histórico da tarefa, do mais antigo ao mais recente. Continua disponível depois da exclusão. */
+    @GetMapping("/tasks/{id}/history")
+    public List<TaskEventResponse> history(@PathVariable("id") int id) {
+        return service.history(id).stream().map(TaskEventResponse::from).toList();
     }
 
     @GetMapping("/tasks/{id}")
@@ -61,21 +97,24 @@ public class TaskController {
 
     /** Altera título, prioridade, descrição e/ou prazo. Campos ausentes não mudam. */
     @PatchMapping("/tasks/{id}")
-    public TaskResponse update(@PathVariable("id") int id, @Valid @RequestBody UpdateTaskRequest request) {
-        return TaskResponse.from(service.update(id, request.toChanges()));
+    public TaskResponse update(@PathVariable("id") int id, @Valid @RequestBody UpdateTaskRequest request,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return TaskResponse.from(service.update(id, request.toChanges(), TaskEtag.matching(ifMatch)));
     }
 
     /** Exclui a tarefa. Se outras dependem dela: 409. */
     @DeleteMapping("/tasks/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable("id") int id) {
-        service.delete(id);
+    public void delete(@PathVariable("id") int id,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        service.delete(id, TaskEtag.matching(ifMatch));
     }
 
     /** Muda o estado. Transição inválida ou dependências pendentes: 409. */
     @PatchMapping("/tasks/{id}/status")
-    public TaskResponse changeStatus(@PathVariable("id") int id, @Valid @RequestBody StatusRequest request) {
-        return TaskResponse.from(service.transition(id, request.status()));
+    public TaskResponse changeStatus(@PathVariable("id") int id, @Valid @RequestBody StatusRequest request,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return TaskResponse.from(service.transition(id, request.status(), TaskEtag.matching(ifMatch)));
     }
 
     /**

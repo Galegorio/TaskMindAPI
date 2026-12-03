@@ -52,7 +52,7 @@ class TaskServiceConcurrencyTest {
     }
 
     private void reset() {
-        jdbc.execute("TRUNCATE TABLE task_dependencies, tasks");
+        jdbc.execute("TRUNCATE TABLE task_history, task_dependencies, tasks");
     }
 
     private static Task t(int id) {

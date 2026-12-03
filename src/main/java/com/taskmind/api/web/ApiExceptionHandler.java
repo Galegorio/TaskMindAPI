@@ -1,26 +1,25 @@
 package com.taskmind.api.web;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
-import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.taskmind.api.domain.exception.DomainException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -28,6 +27,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 /**
  * Todo erro da API sai no mesmo formato JSON: {@code error} (categoria), {@code code} (estável, para quem consome a
@@ -35,7 +38,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * {@code messages}, uma por campo.
  *
  * <ul>
- *   <li>400 {@value #MALFORMED_REQUEST}: JSON malformado, tipo errado, enum ou instante fora do formato;</li>
+ *   <li>400 {@value #MALFORMED_REQUEST}: JSON malformado, campo desconhecido, tipo errado, enum ou instante
+ *       fora do formato;</li>
  *   <li>422 {@value #VALIDATION_FAILED}: entrada bem formada que viola uma restrição (Bean Validation);</li>
  *   <li>404/409/422 de negócio: {@link DomainException}, com o {@code code} e os detalhes da exceção;</li>
  *   <li>409 {@value #CONCURRENT_MODIFICATION}: a tarefa mudou entre a leitura e a gravação (controle otimista);
@@ -43,6 +47,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  *       do serviço não pegaram). Nos dois casos o cliente pode recarregar e tentar de novo;</li>
  *   <li>demais erros do Spring MVC (rota inexistente, método ou mídia não suportados): o status do Spring, com
  *       {@code code} igual ao nome do status (ex.: {@code METHOD_NOT_ALLOWED});</li>
+ *   <li>503 {@value #DATABASE_UNAVAILABLE}: sem conexão com o banco;</li>
  *   <li>500 {@value #INTERNAL_ERROR}: falha inesperada, registrada no log; o corpo não expõe detalhes internos.</li>
  * </ul>
  */
@@ -54,6 +59,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
     public static final String CONCURRENT_MODIFICATION = "CONCURRENT_MODIFICATION";
     public static final String DATA_CONFLICT = "DATA_CONFLICT";
+    public static final String DATABASE_UNAVAILABLE = "DATABASE_UNAVAILABLE";
 
     /** Valores recebidos aparecem na mensagem; acima disto são cortados, para não ecoar entradas enormes. */
     static final int MAX_ECHOED_VALUE = 100;
@@ -98,7 +104,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         payload.put("error", errorName(status, code));
         payload.put("code", code);
         payload.put("message", message);
-        return ResponseEntity.status(statusCode).headers(headers).body(payload);
+        return ResponseEntity.status(statusCode).headers(headers).contentType(MediaType.APPLICATION_JSON)
+                .body(payload);
     }
 
     /** Dado semanticamente inválido que escapou do Bean Validation (ex.: ids repetidos no ranking). */
@@ -118,14 +125,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         body.put("code", ex.code());
         body.put("message", ex.getMessage());
         body.putAll(ex.details());
-        return ResponseEntity.status(statusOf(ex.kind())).body(body);
+        return json(statusOf(ex.kind()), body);
     }
 
     /** Gravação concorrente na mesma tarefa ({@code @Version}) ou bloqueio que o banco recusou. */
     @ExceptionHandler(ConcurrencyFailureException.class)
     public ResponseEntity<Map<String, Object>> concurrency(ConcurrencyFailureException ex) {
         log.info("conflito de concorrência: {}", ex.getMessage());
-        return conflict("ConcurrentModification", CONCURRENT_MODIFICATION,
+        return error(HttpStatus.CONFLICT, "ConcurrentModification", CONCURRENT_MODIFICATION,
                 "a tarefa foi alterada por outra requisição ao mesmo tempo; recarregue e tente de novo");
     }
 
@@ -133,27 +140,38 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> dataIntegrity(DataIntegrityViolationException ex) {
         log.warn("restrição do banco violada: {}", ex.getMostSpecificCause().getMessage());
-        return conflict("DataConflict", DATA_CONFLICT,
+        return error(HttpStatus.CONFLICT, "DataConflict", DATA_CONFLICT,
                 "a operação conflita com o estado atual dos dados; recarregue e tente de novo");
     }
 
-    private static ResponseEntity<Map<String, Object>> conflict(String error, String code, String message) {
+    /** Sem conexão com o banco: falha passageira, vale tentar de novo. */
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    public ResponseEntity<Map<String, Object>> databaseUnavailable(Exception ex) {
+        log.error("banco de dados indisponível", ex);
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "ServiceUnavailable", DATABASE_UNAVAILABLE,
+                "banco de dados indisponível; tente novamente mais tarde");
+    }
+
+    private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String error, String code,
+            String message) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("error", error);
         body.put("code", code);
         body.put("message", message);
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+        return json(status, body);
+    }
+
+    /** Erro sai sempre em JSON, mesmo que o cliente peça outro formato: sem isto, ele receberia um 500 vazio. */
+    private static ResponseEntity<Map<String, Object>> json(HttpStatus status, Map<String, Object> body) {
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(body);
     }
 
     /** Última linha de defesa: registra a causa e devolve 500 sem vazar mensagem nem stack trace. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> unexpected(Exception ex) {
         log.error("erro inesperado ao processar a requisição", ex);
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("error", "InternalError");
-        body.put("code", INTERNAL_ERROR);
-        body.put("message", "erro interno; tente novamente mais tarde");
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "InternalError", INTERNAL_ERROR,
+                "erro interno; tente novamente mais tarde");
     }
 
     /** Switch exaustivo: um {@link DomainException.Kind} novo não compila sem ganhar um status aqui. */
@@ -161,12 +179,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return switch (kind) {
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
+            case OUTDATED -> HttpStatus.PRECONDITION_FAILED;
             case INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
         };
     }
 
     private static ResponseEntity<Object> inputError(HttpStatus status, String code, List<String> messages) {
-        return ResponseEntity.status(status).body(inputBody(status, code, messages).getBody());
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+                .body(inputBody(status, code, messages).getBody());
     }
 
     private static ResponseEntity<Map<String, Object>> inputBody(HttpStatus status, String code,
@@ -176,7 +196,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         body.put("code", code);
         body.put("message", String.join("; ", messages));
         body.put("messages", messages);
-        return ResponseEntity.status(status).body(body);
+        return json(status, body);
     }
 
     /** Ex.: {@code NOT_FOUND} → {@code NotFound}, no mesmo estilo dos nomes das exceções de negócio. */
@@ -199,24 +219,27 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (cause instanceof InvalidFormatException f && !f.getPath().isEmpty()) {
             return invalidValue(path(f), f.getValue());
         }
+        if (cause instanceof UnrecognizedPropertyException u) {
+            return "campo desconhecido '" + shorten(path(u)) + "'";
+        }
         if (cause instanceof MismatchedInputException m && !m.getPath().isEmpty()) {
             return path(m) + ": tipo inválido";
         }
-        if (cause instanceof JsonProcessingException) {
+        if (cause instanceof JacksonException) {
             return "JSON malformado";
         }
         return "corpo da requisição ausente ou ilegível";
     }
 
     /** Caminho do campo no estilo {@code tasks[0].dueAt}. */
-    static String path(JsonMappingException ex) {
+    static String path(JacksonException ex) {
         StringBuilder path = new StringBuilder();
-        for (JsonMappingException.Reference ref : ex.getPath()) {
-            if (ref.getFieldName() != null) {
+        for (JacksonException.Reference ref : ex.getPath()) {
+            if (ref.getPropertyName() != null) {
                 if (!path.isEmpty()) {
                     path.append('.');
                 }
-                path.append(ref.getFieldName());
+                path.append(ref.getPropertyName());
             } else {
                 path.append('[').append(ref.getIndex()).append(']');
             }
@@ -225,10 +248,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     static String invalidValue(String name, Object value) {
-        String text = String.valueOf(value);
-        if (text.length() > MAX_ECHOED_VALUE) {
-            text = text.substring(0, MAX_ECHOED_VALUE) + "...";
-        }
-        return name + ": valor inválido '" + text + "'";
+        return name + ": valor inválido '" + shorten(String.valueOf(value)) + "'";
+    }
+
+    private static String shorten(String text) {
+        return text.length() > MAX_ECHOED_VALUE ? text.substring(0, MAX_ECHOED_VALUE) + "..." : text;
     }
 }

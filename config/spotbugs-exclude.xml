@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exceções do SpotBugs: cada uma vale para uma classe e um padrão, com o motivo. Não acrescente regras gerais. -->
+<FindBugsFilter>
+  <!-- Colaboradores injetados pelo Spring são compartilhados de propósito; copiá-los não faz sentido. -->
+  <Match>
+    <Or>
+      <Class name="com.taskmind.api.service.TaskService"/>
+      <Class name="com.taskmind.api.web.TaskController"/>
+    </Or>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- Construtores que validam argumentos. Não podem ser final (proxy do Spring e classe base), e o ataque descrito
+       depende de finalizadores, que nenhuma classe daqui usa. -->
+  <Match>
+    <Or>
+      <Class name="com.taskmind.api.service.TaskService"/>
+      <Class name="com.taskmind.api.domain.exception.DomainException"/>
+    </Or>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+  </Match>
+</FindBugsFilter>

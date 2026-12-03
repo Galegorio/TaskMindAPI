@@ -16,12 +16,14 @@ import java.util.Set;
  */
 public abstract class DomainException extends RuntimeException {
 
-    /** Natureza do erro. A camada web mapeia: NOT_FOUND → 404, CONFLICT → 409, INVALID → 422. */
+    /** Natureza do erro. A camada web mapeia: NOT_FOUND → 404, CONFLICT → 409, OUTDATED → 412, INVALID → 422. */
     public enum Kind {
         /** O recurso pedido não existe. */
         NOT_FOUND,
         /** O pedido é válido, mas conflita com o estado atual. */
         CONFLICT,
+        /** O cliente partiu de uma versão antiga do recurso. */
+        OUTDATED,
         /** O pedido em si é inválido pelas regras de negócio. */
         INVALID
     }

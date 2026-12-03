@@ -14,6 +14,11 @@ import java.util.List;
  */
 public record DependencyResponse(int id, List<Integer> dependsOn, List<Integer> pending, boolean blocked) {
 
+    public DependencyResponse {
+        dependsOn = List.copyOf(dependsOn);
+        pending = List.copyOf(pending);
+    }
+
     static DependencyResponse from(DependencyInfo info) {
         return new DependencyResponse(info.id(), info.dependsOn(), info.pending(), info.blocked());
     }

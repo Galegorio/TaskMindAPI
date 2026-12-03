@@ -7,6 +7,7 @@ import com.taskmind.api.domain.exception.DependencyNotFoundException;
 import com.taskmind.api.domain.exception.DuplicateTaskException;
 import com.taskmind.api.domain.exception.InvalidDependencyException;
 import com.taskmind.api.domain.exception.InvalidTaskTransitionException;
+import com.taskmind.api.domain.exception.TaskChangedException;
 import com.taskmind.api.domain.exception.TaskHasDependentsException;
 import com.taskmind.api.domain.exception.TaskNotFoundException;
 import com.taskmind.api.domain.prioritization.BasicPriorityStrategy;
@@ -17,6 +18,8 @@ import com.taskmind.api.domain.prioritization.RankableTask;
 import com.taskmind.api.domain.prioritization.Urgency;
 import com.taskmind.api.repository.InMemoryTaskRepository;
 import com.taskmind.api.repository.StoredTask;
+import com.taskmind.api.repository.TaskEvent;
+import com.taskmind.api.repository.TaskFilter;
 import com.taskmind.api.repository.TaskRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -26,6 +29,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +65,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class TaskService {
+
+    /** Maior página da listagem. */
+    public static final int MAX_PAGE_SIZE = 500;
+
+    private static final Predicate<TaskView> ANY_VERSION = v -> true;
 
     private final TaskRepository repository;
     private final Clock clock;
@@ -100,6 +109,7 @@ public class TaskService {
         Instant completedAt = task.status() == TaskStatus.COMPLETED ? now : null;
         StoredTask stored = new StoredTask(task, description, now, now, dueAt, completedAt, Set.of());
         repository.save(stored);
+        repository.appendHistory(List.of(TaskEvent.created(stored)));
         return new TaskView(stored, false); // tarefa nova não tem dependências
     }
 
@@ -127,6 +137,41 @@ public class TaskService {
         return all.stream().map(s -> view(s, completed)).toList();
     }
 
+    /**
+     * Uma página das tarefas que passam no filtro, na ordem de cadastro.
+     *
+     * @param page número da página, a partir de 0
+     * @param size tarefas por página, de 1 a {@link #MAX_PAGE_SIZE}
+     * @throws IllegalArgumentException página ou tamanho fora da faixa
+     */
+    @Transactional(readOnly = true)
+    public TaskPage search(TaskFilter filter, int page, int size) {
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "size deve estar entre 1 e " + MAX_PAGE_SIZE + " (recebido " + size + ")");
+        }
+        if (page < 0 || page > Integer.MAX_VALUE / MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("page fora da faixa (recebido " + page + ")");
+        }
+        List<StoredTask> tasks = repository.find(filter, page * size, size);
+        Set<Integer> completed = completedAmong(tasks.stream().flatMap(s -> s.dependsOn().stream()).toList());
+        return new TaskPage(tasks.stream().map(s -> view(s, completed)).toList(), repository.count(filter));
+    }
+
+    /**
+     * Histórico da tarefa, do mais antigo ao mais recente. Continua disponível depois da exclusão.
+     *
+     * @throws TaskNotFoundException a tarefa não existe nem tem histórico
+     */
+    @Transactional(readOnly = true)
+    public List<TaskEvent> history(int id) {
+        List<TaskEvent> events = repository.findHistory(id);
+        if (events.isEmpty()) {
+            require(id); // tarefas anteriores ao histórico existem sem nenhuma entrada
+        }
+        return events;
+    }
+
     /** @throws TaskNotFoundException se não houver tarefa com esse id */
     @Transactional(readOnly = true)
     public Task get(int id) {
@@ -150,16 +195,25 @@ public class TaskService {
      * @throws IllegalArgumentException {@code changes} nulo, título inválido ou prioridade fora da escala
      */
     public TaskView update(int id, TaskChanges changes) {
+        return update(id, changes, ANY_VERSION);
+    }
+
+    /**
+     * Como {@link #update(int, TaskChanges)}, só se a tarefa atual passar em {@code expected}.
+     *
+     * @throws TaskChangedException a tarefa não é mais a que o cliente leu
+     */
+    public TaskView update(int id, TaskChanges changes, Predicate<TaskView> expected) {
         if (changes == null) {
             throw new IllegalArgumentException("as alterações não podem ser nulas");
         }
-        StoredTask current = require(id);
+        StoredTask current = requireVersion(id, expected);
         StoredTask changed = changes.applyTo(current);
         if (changed.equals(current)) {
             return view(current);
         }
         StoredTask updated = changed.withUpdatedAt(nowFor(current));
-        repository.save(updated);
+        save(current, updated);
         return view(updated);
     }
 
@@ -170,13 +224,19 @@ public class TaskService {
      * @throws TaskHasDependentsException há tarefas que dependem desta
      */
     public void delete(int id) {
+        delete(id, ANY_VERSION);
+    }
+
+    /** Como {@link #delete(int)}, só se a tarefa atual passar em {@code expected}. */
+    public void delete(int id, Predicate<TaskView> expected) {
         repository.lockDependencyGraph(); // ninguém passa a depender desta tarefa entre a checagem e a exclusão
-        require(id);
+        StoredTask current = requireVersion(id, expected);
         List<Integer> dependents = repository.findDependentIds(id);
         if (!dependents.isEmpty()) {
             throw new TaskHasDependentsException(id, dependents);
         }
         repository.deleteById(id);
+        repository.appendHistory(List.of(TaskEvent.deleted(id, nowFor(current))));
     }
 
     // ---------- estados ----------
@@ -190,8 +250,13 @@ public class TaskService {
      *                                        dependentes concluídas
      */
     public TaskView transition(int id, TaskStatus target) {
+        return transition(id, target, ANY_VERSION);
+    }
+
+    /** Como {@link #transition(int, TaskStatus)}, só se a tarefa atual passar em {@code expected}. */
+    public TaskView transition(int id, TaskStatus target, Predicate<TaskView> expected) {
         repository.lockDependencyGraph(); // concluir e reabrir dependem do estado de outras tarefas
-        StoredTask current = require(id);
+        StoredTask current = requireVersion(id, expected);
         TaskStatus from = current.task().status();
         from.requireTransitionTo(target, hasPendingDependencies(current, completedAmong(current.dependsOn())));
         if (from == TaskStatus.COMPLETED) {
@@ -203,7 +268,7 @@ public class TaskService {
             }
         }
         StoredTask updated = current.withStatus(target, nowFor(current));
-        repository.save(updated);
+        save(current, updated);
         return view(updated);
     }
 
@@ -320,7 +385,7 @@ public class TaskService {
         Set<Integer> deps = new LinkedHashSet<>(current.dependsOn());
         deps.add(dependsOn);
         StoredTask updated = current.withDependsOn(deps).withUpdatedAt(nowFor(current));
-        repository.save(updated);
+        save(current, updated);
         return info(updated);
     }
 
@@ -338,7 +403,7 @@ public class TaskService {
         Set<Integer> deps = new LinkedHashSet<>(current.dependsOn());
         deps.remove(dependsOn);
         StoredTask updated = current.withDependsOn(deps).withUpdatedAt(nowFor(current));
-        repository.save(updated);
+        save(current, updated);
         return info(updated);
     }
 
@@ -346,6 +411,20 @@ public class TaskService {
 
     private StoredTask require(int id) {
         return repository.findById(id).orElseThrow(() -> new TaskNotFoundException(id));
+    }
+
+    private StoredTask requireVersion(int id, Predicate<TaskView> expected) {
+        StoredTask current = require(id);
+        if (expected != ANY_VERSION && !expected.test(view(current))) {
+            throw new TaskChangedException(id);
+        }
+        return current;
+    }
+
+    /** Grava a mudança e o histórico dela na mesma transação. */
+    private void save(StoredTask before, StoredTask after) {
+        repository.save(after);
+        repository.appendHistory(TaskEvent.between(before, after));
     }
 
     /**

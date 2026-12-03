@@ -3,9 +3,16 @@ package com.taskmind.api.persistence;
 import com.taskmind.api.domain.Task;
 import com.taskmind.api.domain.enums.TaskStatus;
 import com.taskmind.api.repository.StoredTask;
+import com.taskmind.api.repository.TaskEvent;
+import com.taskmind.api.repository.TaskFilter;
 import com.taskmind.api.repository.TaskRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -69,6 +76,55 @@ public class JpaTaskRepository implements TaskRepository {
 
     @Override
     @Transactional(readOnly = true)
+    public List<StoredTask> find(TaskFilter filter, int offset, int limit) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<TaskEntity> query = cb.createQuery(TaskEntity.class);
+        Root<TaskEntity> task = query.from(TaskEntity.class);
+        query.select(task).where(conditions(filter, cb, task)).orderBy(cb.asc(task.get("registrationOrder")));
+        return em.createQuery(query).setFirstResult(offset).setMaxResults(limit)
+                .getResultList().stream().map(JpaTaskRepository::toStored).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long count(TaskFilter filter) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Long> query = cb.createQuery(Long.class);
+        Root<TaskEntity> task = query.from(TaskEntity.class);
+        query.select(cb.count(task)).where(conditions(filter, cb, task));
+        return em.createQuery(query).getSingleResult();
+    }
+
+    private static Predicate[] conditions(TaskFilter filter, CriteriaBuilder cb, Root<TaskEntity> task) {
+        List<Predicate> conditions = new ArrayList<>();
+        if (filter.status() != null) {
+            conditions.add(cb.equal(task.get("status"), filter.status()));
+        }
+        if (filter.priority() != null) {
+            conditions.add(cb.equal(task.get("priority"), filter.priority()));
+        }
+        if (filter.dueBefore() != null) {
+            conditions.add(cb.lessThan(task.get("dueAt"), filter.dueBefore()));
+        }
+        return conditions.toArray(Predicate[]::new);
+    }
+
+    @Override
+    public void appendHistory(List<TaskEvent> events) {
+        events.forEach(e -> em.persist(new TaskEventEntity(e)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TaskEvent> findHistory(int taskId) {
+        return em.createQuery("select e from TaskEventEntity e where e.taskId = :id order by e.id",
+                        TaskEventEntity.class)
+                .setParameter("id", taskId)
+                .getResultList().stream().map(TaskEventEntity::toEvent).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean existsById(int id) {
         return em.createQuery("select count(t) from TaskEntity t where t.id = :id", Long.class)
                 .setParameter("id", id).getSingleResult() > 0;
@@ -83,17 +139,19 @@ public class JpaTaskRepository implements TaskRepository {
                 .setParameter("id", id).getResultList();
     }
 
+    /** Os ids vão num único parâmetro (array): com {@code IN}, o PostgreSQL recusa mais de 65.535. */
     @Override
     @Transactional(readOnly = true)
     public Set<Integer> findCompletedIds(Collection<Integer> ids) {
         if (ids.isEmpty()) {
             return Set.of();
         }
-        return Set.copyOf(em.createQuery(
-                        "select t.id from TaskEntity t where t.id in :ids and t.status = :completed", Integer.class)
-                .setParameter("ids", ids)
-                .setParameter("completed", TaskStatus.COMPLETED)
-                .getResultList());
+        @SuppressWarnings("unchecked")
+        List<Integer> completed = em.createNativeQuery(
+                        "SELECT id FROM tasks WHERE id = ANY(:ids) AND status = 'COMPLETED'", Integer.class)
+                .setParameter("ids", ids.toArray(Integer[]::new))
+                .getResultList();
+        return Set.copyOf(completed);
     }
 
     /**

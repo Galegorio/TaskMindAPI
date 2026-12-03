@@ -71,6 +71,25 @@ class ErrorResponseContractTest {
     }
 
     @Test
+    void numeroNaoValeComoEstado() throws Exception {
+        postJson("/api/tasks", "{\"id\":1,\"title\":\"a\",\"priority\":3}").andExpect(status().isCreated());
+        for (String valor : new String[] {"3", "\"3\""}) {
+            entradaMalformada(mvc.perform(patch("/api/tasks/1/status").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"status\":" + valor + "}")), "status: valor inválido '3'");
+        }
+        mvc.perform(get("/api/tasks/1")).andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    void campoDesconhecidoERecusado() throws Exception {
+        postJson("/api/tasks", "{\"id\":1,\"title\":\"a\",\"priority\":3}").andExpect(status().isCreated());
+        entradaMalformada(mvc.perform(patch("/api/tasks/1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titel\":\"b\"}")), "campo desconhecido 'titel'");
+        entradaMalformada(postJson("/api/prioritization/rank", "{\"tasks\":[{\"prioridade\":1}]}"),
+                "campo desconhecido 'tasks[0].prioridade'");
+    }
+
+    @Test
     void campoAninhadoMostraOCaminhoCompleto() throws Exception {
         entradaMalformada(postJson("/api/prioritization/rank",
                 "{\"tasks\":[{\"id\":\"a\",\"priority\":3,\"createdAt\":\"2026-12-01T00:00:00Z\",\"dueAt\":\"x\"}]}"),
@@ -135,6 +154,17 @@ class ErrorResponseContractTest {
                     .append("\",\"priority\":3,\"createdAt\":\"2026-12-01T00:00:00Z\"}");
         }
         return json.append("]}").toString();
+    }
+
+    @Test
+    void unicodeInvalidoERecusadoEmVezDeGravadoDiferente() throws Exception {
+        for (String campos : new String[] {"\"title\":\"x\\ud800\"", "\"title\":\"x\",\"description\":\"\\udfff\""}) {
+            postJson("/api/tasks", "{\"id\":1,\"priority\":3," + campos + "}")
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.message", containsString("Unicode inválido")));
+        }
+        postJson("/api/tasks", "{\"id\":1,\"priority\":3,\"title\":\"\\ud83d\\ude00\"}")
+                .andExpect(status().isCreated());
     }
 
     // ---------- erros do próprio Spring MVC ----------

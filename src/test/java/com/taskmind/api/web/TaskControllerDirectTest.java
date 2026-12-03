@@ -41,10 +41,10 @@ class TaskControllerDirectTest {
     @Test
     void mudaEstadoPeloEndpoint() {
         create(1, 3);
-        TaskResponse t = controller.changeStatus(1, new StatusRequest(TaskStatus.IN_PROGRESS));
+        TaskResponse t = controller.changeStatus(1, new StatusRequest(TaskStatus.IN_PROGRESS), null);
         assertEquals(TaskStatus.IN_PROGRESS, t.status());
         assertThrows(InvalidTaskTransitionException.class,
-                () -> controller.changeStatus(1, new StatusRequest(TaskStatus.BLOCKED)));
+                () -> controller.changeStatus(1, new StatusRequest(TaskStatus.BLOCKED), null));
     }
 
     @Test
@@ -56,8 +56,8 @@ class TaskControllerDirectTest {
         assertEquals(info, controller.dependencies(2));
         assertEquals(List.of(1), controller.pending(null, null, null));
         assertThrows(InvalidTaskTransitionException.class,
-                () -> controller.changeStatus(2, new StatusRequest(TaskStatus.COMPLETED)));
-        controller.changeStatus(1, new StatusRequest(TaskStatus.COMPLETED));
+                () -> controller.changeStatus(2, new StatusRequest(TaskStatus.COMPLETED), null));
+        controller.changeStatus(1, new StatusRequest(TaskStatus.COMPLETED), null);
         assertEquals(List.of(2), controller.pending(null, null, null));
         assertThrows(CircularDependencyException.class, () -> controller.addDependency(1, new DependencyRequest(2)));
         controller.removeDependency(2, 1);
@@ -74,7 +74,7 @@ class TaskControllerDirectTest {
         create(2, 1);
         controller.addDependency(2, new DependencyRequest(1));
         assertEquals(true, controller.get(2).blocked());
-        assertEquals(2, controller.list().size());
+        assertEquals(2, controller.list(null, null, null, null, null).getBody().size());
     }
 
     @Test
@@ -82,14 +82,15 @@ class TaskControllerDirectTest {
         create(1, 3);
         create(2, 3);
         TaskResponse u = controller.update(1,
-                new UpdateTaskRequest(JsonNullable.of("Outro"), JsonNullable.of(5), null, null));
+                new UpdateTaskRequest(JsonNullable.of("Outro"), JsonNullable.of(5), null, null), null);
         assertEquals("Outro", u.title());
         assertEquals(5, u.priority());
         controller.addDependency(2, new DependencyRequest(1));
-        assertThrows(com.taskmind.api.domain.exception.TaskHasDependentsException.class, () -> controller.delete(1));
-        controller.delete(2);
-        controller.delete(1);
-        assertEquals(List.of(), controller.list());
+        assertThrows(com.taskmind.api.domain.exception.TaskHasDependentsException.class,
+                () -> controller.delete(1, null));
+        controller.delete(2, null);
+        controller.delete(1, null);
+        assertEquals(List.of(), controller.list(null, null, null, null, null).getBody());
     }
 
     @Test

@@ -11,6 +11,7 @@ import com.taskmind.api.repository.TaskRepositoryContractTest;
 import com.taskmind.api.support.IntegrationTest;
 import java.time.Instant;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -32,6 +33,13 @@ class JpaTaskRepositoryTest extends TaskRepositoryContractTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Test
+    void aceitaMaisIdsDoQueOLimiteDeParametrosDoPostgres() {
+        jpa.save(new StoredTask(new Task(70_000, "t", 3, TaskStatus.COMPLETED), null, Instant.EPOCH, Instant.EPOCH,
+                null, Instant.EPOCH, Set.of()));
+        assertEquals(Set.of(70_000), jpa.findCompletedIds(IntStream.rangeClosed(1, 70_000).boxed().toList()));
+    }
 
     @Autowired
     private PlatformTransactionManager txManager;
