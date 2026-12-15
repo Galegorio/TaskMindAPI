@@ -21,6 +21,8 @@ No `docker compose`, o Keycloak sobe em `http://localhost:8180` com o realm `tas
 
 Usuários são criados no console (`http://localhost:8180/admin`, usuário `admin`, senha `KEYCLOAK_ADMIN_PASSWORD`).
 O papel de realm `taskmind-platform-admin` torna o usuário administrador de todas as organizações.
+Tokens do `taskmind-web` também levam a audiência `taskmind-logistics`, para usar a API REST do TaskMind
+Logistics; lá, alterar dados exige o papel de realm `logistics-operator` (atribua no console).
 
 ```bash
 # token da conta de serviço do Logistics (o "sub" dela é o usuário da conta de serviço)

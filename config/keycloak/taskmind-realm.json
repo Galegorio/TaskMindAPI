@@ -14,6 +14,10 @@
       {
         "name": "taskmind-platform-admin",
         "description": "Administra todas as organizações do TaskMind"
+      },
+      {
+        "name": "logistics-operator",
+        "description": "Altera dados no TaskMind Logistics (ler basta estar autenticado)"
       }
     ]
   },
@@ -34,6 +38,29 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "taskmind-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "taskmind-logistics-audience",
+      "description": "Põe o TaskMind Logistics na audiência (aud) do token: sem isto, o Logistics recusa o token",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "taskmind-logistics-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "taskmind-logistics",
             "access.token.claim": "true",
             "id.token.claim": "false",
             "introspection.token.claim": "true"
@@ -69,7 +96,7 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "+"
       },
-      "defaultClientScopes": ["basic", "profile", "email", "roles", "taskmind-api-audience"]
+      "defaultClientScopes": ["basic", "profile", "email", "roles", "taskmind-api-audience", "taskmind-logistics-audience"]
     },
     {
       "clientId": "taskmind-logistics",

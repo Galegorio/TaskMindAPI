@@ -66,5 +66,6 @@ class V1QuotasAndLegacyShutdownTest {
                 .andExpect(jsonPath("$.code").value("LEGACY_API_DISABLED"))
                 .andExpect(header().string("Deprecation", "true"));
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        mvc.perform(get("/api/health")).andExpect(status().isOk()); // sonda: fora do desligamento
     }
 }

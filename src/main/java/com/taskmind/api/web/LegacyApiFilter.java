@@ -32,6 +32,8 @@ public class LegacyApiFilter extends OncePerRequestFilter {
 
     static final String LEGACY_PREFIX = "/api/";
     static final String V1_PREFIX = "/api/v1/";
+    /** Sonda sem dados de organização: continua respondendo depois do desligamento das rotas antigas. */
+    static final String HEALTH_PATH = "/api/health";
 
     private final boolean enabled;
     private final String sunset;
@@ -45,7 +47,8 @@ public class LegacyApiFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !path.startsWith(LEGACY_PREFIX) || path.startsWith(V1_PREFIX) || "/api/v1".equals(path);
+        return !path.startsWith(LEGACY_PREFIX) || path.startsWith(V1_PREFIX) || "/api/v1".equals(path)
+                || HEALTH_PATH.equals(path);
     }
 
     @Override
