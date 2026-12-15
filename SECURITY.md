@@ -24,6 +24,7 @@ desligá-las (`LEGACY_API_ENABLED=false`, que as faz responder `410`):
 | Multi-tenant | Toda consulta e escrita de tarefas é filtrada pela organização em vigor; fora de um escopo, o repositório falha (não devolve dados de todas). O lock do grafo é por organização. Um id interno pertence a uma única organização para sempre. |
 | Row-Level Security | Segunda barreira, no PostgreSQL (migração `V4`): com uma organização em vigor, a conexão assume o papel `taskmind_tenant` (sem posse das tabelas) e `taskmind.organization`; as políticas de `tasks`, `task_history`, `task_identities` e `task_dependencies` escondem as linhas das outras organizações e recusam escrita com a organização errada, mesmo numa consulta que esqueça o filtro. A troca é conferida antes de cada comando, e a conexão volta ao usuário de login ao sair do escopo (não leva a organização de volta ao pool). |
 | Identificadores (`/api/v1`) | UUID gerado pelo servidor; o id interno não sai nem em mensagens de erro. O histórico guarda o autor (`sub`) e continua ligado à identidade e à organização originais depois da exclusão. |
+| Usuários do banco | No compose, a API se conecta com um login próprio (`DB_APP_USERNAME`), membro de `taskmind_application` (migração `V6`): lê e escreve dados, mas não é superusuário, não cria papéis nem tabelas e não é dona de nenhuma, de modo que as políticas de RLS valem também fora de uma organização (nenhuma tarefa aparece). As migrações rodam com o dono das tabelas (`SPRING_FLYWAY_*`). O serviço `db-init` cria o login e atualiza a senha a cada `up`. |
 | Limites | 120 requisições de rajada e 20/s por cliente (`429` com `Retry-After`), por instância (`RATE_LIMIT_STORE=memory`) ou no PostgreSQL para todas as instâncias juntas (`database`, padrão no `docker-compose.yml`; se o banco falhar, a requisição passa e o erro vai ao log); cotas de organizações por usuário, membros e tarefas por organização; paginação obrigatória (máximo 200) no v1. |
 | Concorrência (`/api/v1`) | `If-Match` obrigatório em alterações (`428` sem ele, `412` com versão velha). |
 | Entrada | Corpo limitado a 1 MiB (4 MiB em `/api/prioritization/rank`), inclusive em envio *chunked*: acima disso, `413`. Validação de tamanho e formato dos campos; JSON com campos desconhecidos é recusado. |
@@ -40,8 +41,9 @@ desligá-las (`LEGACY_API_ENABLED=false`, que as faz responder `410`):
 1. Rotas antigas sem autenticação, enquanto não forem desligadas.
 2. Com `RATE_LIMIT_STORE=memory` (padrão fora do compose), o limite é por instância.
 3. Ainda não há workspaces dentro da organização.
-4. A migração `V4` cria o papel `taskmind_tenant`, o que exige `CREATEROLE` do usuário das migrações.
-   `taskmind.tenancy.row-level-security=false` desliga a troca de papel e, com ela, essa segunda barreira.
+4. As migrações `V4` e `V6` criam papéis, o que exige `CREATEROLE` do usuário das migrações. Fora do compose, crie
+   o login da API como em `config/postgres/app-user.sql`; com o mesmo usuário para API e migrações, a API volta a
+   ser dona das tabelas e o RLS só vale dentro das organizações.
 5. O Keycloak do `docker-compose.yml` roda em modo de desenvolvimento (banco embutido, HTTP): em produção, use um
    Keycloak com banco próprio e HTTPS.
 
@@ -50,4 +52,4 @@ desligá-las (`LEGACY_API_ENABLED=false`, que as faz responder `410`):
 1. Desligar as rotas antigas depois da migração dos clientes (data em `taskmind.legacy-api.sunset`, 30/06/2027;
    antes disso, `LEGACY_API_ENABLED=false` já as desliga).
 2. Workspaces dentro da organização.
-3. Usuário de banco separado para as migrações (dono das tabelas) e para a aplicação.
+3. Senhas do banco num cofre (Docker secrets, Vault) em vez do `.env`.

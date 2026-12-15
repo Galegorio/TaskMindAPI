@@ -4,6 +4,8 @@
 # Scripts de shell precisam de LF para rodar no Linux (CI, Docker)
 mvnw text eol=lf
 *.sh text eol=lf
+# lido pelo psql dentro do container (comandos \gexec não aceitam CR)
+config/postgres/*.sql text eol=lf
 
 # Scripts do Windows
 *.cmd text eol=crlf
