@@ -1,5 +1,8 @@
 # Referência da API
 
+> **Obsoleta.** Estas rotas (`/api/...`) não têm autenticação e serão desligadas (cabeçalho `Sunset`). Use a
+> [API v1](API_V1.md): autenticação, organizações, UUIDs, paginação e `If-Match` obrigatórios.
+
 Base: `http://localhost:8080/api`. Corpo e respostas em JSON. Os dados ficam no PostgreSQL. Saúde para orquestradores: `/actuator/health/liveness` e
 `/actuator/health/readiness` (ver `EXECUCAO.md`). Fora de produção, a documentação interativa fica em
 `/swagger-ui.html` (OpenAPI em `/v3/api-docs`).

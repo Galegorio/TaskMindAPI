@@ -24,7 +24,8 @@ public class PrioritizationController {
         this.clock = clock;
     }
 
-    @PostMapping("/prioritization/rank")
+    /** Também em {@code /api/v1/prioritization/rank}, que exige token como todo o v1. */
+    @PostMapping({"/prioritization/rank", "/v1/prioritization/rank"})
     public RankResponse rank(@Valid @RequestBody RankRequest request) {
         RankStrategy strategy = request.strategyOrDefault();
         Instant now = request.nowOr(clock.instant());

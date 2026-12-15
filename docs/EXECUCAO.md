@@ -67,7 +67,12 @@ Testcontainers); quem garante os testes é o CI.
 | `SPRING_PROFILES_ACTIVE` | nenhum (`prod` na imagem Docker) | `dev` ou `prod` |
 | `DB_URL` | obrigatória (`dev`: `jdbc:postgresql://localhost:5432/taskmind`) | URL JDBC do PostgreSQL |
 | `DB_USERNAME` | obrigatória (`dev`: `taskmind`) | Usuário do banco |
-| `DB_PASSWORD` | obrigatória (`dev`: `taskmind`) | Senha do banco |
+| `DB_PASSWORD` | obrigatória (`dev`: `taskmind`; com o banco do compose, a do `.env`) | Senha do banco |
+| `OIDC_ISSUER` | vazio (o `/api/v1` recusa todo token) | Emissor dos tokens, ex.: `http://localhost:8180/realms/taskmind` |
+| `OIDC_JWK_SET_URI` | vazio (descobre pelo emissor) | Chaves públicas, quando a API alcança o provedor por outro endereço |
+| `OIDC_AUDIENCE` | `taskmind-api` | Audiência exigida nos tokens |
+| `LEGACY_API_ENABLED` | `true` | `false` desliga as rotas antigas (`410 Gone`) |
+| `KEYCLOAK_ADMIN_PASSWORD`, `LOGISTICS_CLIENT_SECRET` | obrigatórias no compose | Administrador do Keycloak e segredo da conta de serviço do Logistics |
 
 `.env.example` lista as variáveis; o `.env` real fica fora do Git. O Spring não lê `.env` sozinho: exporte as
 variáveis no shell ou use `docker run --env-file .env`.

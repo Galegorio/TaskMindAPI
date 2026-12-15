@@ -9,6 +9,7 @@ import com.taskmind.api.domain.exception.CircularDependencyException;
 import com.taskmind.api.domain.exception.InvalidTaskTransitionException;
 import com.taskmind.api.domain.exception.TaskHasDependentsException;
 import com.taskmind.api.support.IntegrationTest;
+import com.taskmind.api.tenancy.TenantContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -41,18 +42,23 @@ class TaskServiceConcurrencyTest {
 
     private ExecutorService pool;
 
+    /** As rotas antigas rodam na organização legada; aqui, chamando o serviço direto, o escopo é aberto à mão. */
+    private TenantContext.Scope scope;
+
     @BeforeEach
     void startPool() {
         pool = Executors.newFixedThreadPool(8);
+        scope = TenantContext.open(TenantContext.LEGACY_ORGANIZATION, null);
     }
 
     @AfterEach
     void stopPool() {
         pool.shutdownNow();
+        scope.close();
     }
 
     private void reset() {
-        jdbc.execute("TRUNCATE TABLE task_history, task_dependencies, tasks");
+        jdbc.execute("TRUNCATE TABLE task_history, task_dependencies, tasks, task_identities");
     }
 
     private static Task t(int id) {
@@ -66,7 +72,7 @@ class TaskServiceConcurrencyTest {
         for (Callable<Void> action : actions) {
             results.add(pool.submit(() -> {
                 start.await();
-                try {
+                try (TenantContext.Scope s = TenantContext.open(TenantContext.LEGACY_ORGANIZATION, null)) {
                     action.call();
                     return true;
                 } catch (RuntimeException e) {

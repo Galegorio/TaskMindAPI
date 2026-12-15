@@ -43,7 +43,8 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
  *   <li>400 {@value #MALFORMED_REQUEST}: JSON malformado, campo desconhecido, tipo errado, enum ou instante
  *       fora do formato;</li>
  *   <li>422 {@value #VALIDATION_FAILED}: entrada bem formada que viola uma restrição (Bean Validation);</li>
- *   <li>404/409/422 de negócio: {@link DomainException}, com o {@code code} e os detalhes da exceção;</li>
+ *   <li>403/404/409/412/422/428 de negócio: {@link DomainException}, com o {@code code} e os detalhes da
+ *       exceção;</li>
  *   <li>409 {@value #CONCURRENT_MODIFICATION}: a tarefa mudou entre a leitura e a gravação (controle otimista);
  *       409 {@value #DATA_CONFLICT}: uma restrição do banco barrou a gravação (em geral, uma corrida que as regras
  *       do serviço não pegaram). Nos dois casos o cliente pode recarregar e tentar de novo;</li>
@@ -123,7 +124,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<Map<String, Object>> domain(DomainException ex) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("error", ex.getClass().getSimpleName());
+        body.put("error", ex.errorName());
         body.put("code", ex.code());
         body.put("message", ex.getMessage());
         body.putAll(ex.details());
@@ -201,6 +202,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             case CONFLICT -> HttpStatus.CONFLICT;
             case OUTDATED -> HttpStatus.PRECONDITION_FAILED;
             case INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case FORBIDDEN -> HttpStatus.FORBIDDEN;
+            case PRECONDITION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
         };
     }
 

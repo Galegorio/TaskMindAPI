@@ -150,11 +150,15 @@ DB_URL=jdbc:postgresql://localhost:5432/taskmind DB_USERNAME=taskmind DB_PASSWOR
   java -jar target/taskmind-api-0.1.0-SNAPSHOT.jar
 ```
 
-### Docker Compose (API + banco)
+### Docker Compose (API + banco + Keycloak)
 
 ```bash
+cp .env.example .env   # preencha DB_PASSWORD, KEYCLOAK_ADMIN_PASSWORD e LOGISTICS_CLIENT_SECRET
 docker compose up -d --build
 ```
+
+O compose não sobe sem as senhas do `.env` (não há senha padrão). O Keycloak (provedor de identidade do `/api/v1`)
+fica em `http://localhost:8180`, em modo de desenvolvimento.
 
 Variáveis de ambiente e perfis estão em [docs/EXECUCAO.md](docs/EXECUCAO.md).
 
@@ -192,7 +196,7 @@ Consultando as tarefas pendentes:
 curl http://localhost:8080/api/tasks/pending
 ```
 
-Para consultar todos os endpoints, parâmetros, códigos HTTP e formatos de erro, acesse a [documentação da API](docs/API.md).
+Para consultar todos os endpoints, parâmetros, códigos HTTP e formatos de erro, acesse a [documentação da API v1](docs/API_V1.md) (autenticada, por organização) e a [das rotas antigas](docs/API.md) (obsoletas). Segurança: [SECURITY.md](SECURITY.md).
 
 ## Decisões de engenharia
 
@@ -221,9 +225,10 @@ A execução pode ser realizada com `./mvnw test`; o relatório de cobertura fic
 
 ## Limitações atuais
 
-- Ainda não há autenticação nem workspaces.
-- Os IDs das tarefas ainda são escolhidos pelo cliente (UUID gerado pelo servidor está no roadmap, item 3.10).
-- As rotas usam o prefixo `/api` (o `/api/v1` está no [plano de desenvolvimento](docs/ROADMAP.md)).
+- As rotas antigas (`/api/...`) seguem sem autenticação, numa organização à parte, até serem desligadas
+  (`LEGACY_API_ENABLED=false`); nelas os IDs ainda são escolhidos pelo cliente.
+- Ainda não há workspaces dentro de uma organização.
+- O limite de requisições é por instância (com várias instâncias, use também o do gateway).
 
 ## Projeto relacionado
 

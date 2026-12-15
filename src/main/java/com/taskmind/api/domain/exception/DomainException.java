@@ -16,7 +16,10 @@ import java.util.Set;
  */
 public abstract class DomainException extends RuntimeException {
 
-    /** Natureza do erro. A camada web mapeia: NOT_FOUND → 404, CONFLICT → 409, OUTDATED → 412, INVALID → 422. */
+    /**
+     * Natureza do erro. A camada web mapeia: NOT_FOUND → 404, CONFLICT → 409, OUTDATED → 412, INVALID → 422,
+     * FORBIDDEN → 403, PRECONDITION_REQUIRED → 428.
+     */
     public enum Kind {
         /** O recurso pedido não existe. */
         NOT_FOUND,
@@ -25,7 +28,11 @@ public abstract class DomainException extends RuntimeException {
         /** O cliente partiu de uma versão antiga do recurso. */
         OUTDATED,
         /** O pedido em si é inválido pelas regras de negócio. */
-        INVALID
+        INVALID,
+        /** Quem pede não tem permissão para a operação. */
+        FORBIDDEN,
+        /** A operação exige uma condição que o pedido não trouxe (ex.: {@code If-Match}). */
+        PRECONDITION_REQUIRED
     }
 
     /** Chaves que a camada web já usa no corpo da resposta. */
@@ -56,6 +63,11 @@ public abstract class DomainException extends RuntimeException {
 
     public final Kind kind() {
         return kind;
+    }
+
+    /** Nome do erro no campo {@code error} da resposta. Padrão: o nome simples da classe. */
+    public String errorName() {
+        return getClass().getSimpleName();
     }
 
     /** Campos extras para o corpo da resposta (ex.: {@code cycle}, {@code dependents}), na ordem em que entraram. */

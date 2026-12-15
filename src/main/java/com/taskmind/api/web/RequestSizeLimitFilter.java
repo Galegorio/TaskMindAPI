@@ -42,6 +42,7 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
     public static final int MAX_RANK_BODY_BYTES = 4 * 1024 * 1024;
 
     static final String RANK_PATH = "/api/prioritization/rank";
+    static final String V1_RANK_PATH = "/api/v1/prioritization/rank";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -66,7 +67,7 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
 
     static int limitFor(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return RANK_PATH.equals(path) ? MAX_RANK_BODY_BYTES : MAX_BODY_BYTES;
+        return RANK_PATH.equals(path) || V1_RANK_PATH.equals(path) ? MAX_RANK_BODY_BYTES : MAX_BODY_BYTES;
     }
 
     /** Mesmo formato de erro do {@link ApiExceptionHandler}. */

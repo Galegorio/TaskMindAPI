@@ -67,6 +67,11 @@
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
       <version>${springdoc.version}</version>
     </dependency>
+    <!-- /api/v1: autenticação por JWT (OAuth2/OIDC, emitido pelo Keycloak) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+    </dependency>
     <!-- PATCH: distingue campo ausente de null explícito (JsonNullable.undefined() x JsonNullable.of(null)) -->
     <dependency>
       <groupId>org.openapitools</groupId>
@@ -76,6 +81,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-test</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- Testes de integração contra um PostgreSQL real, em container -->

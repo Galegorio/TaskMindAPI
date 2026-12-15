@@ -1,0 +1,89 @@
+{
+  "realm": "taskmind",
+  "enabled": true,
+  "displayName": "TaskMind (desenvolvimento)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "revokeRefreshToken": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "taskmind-platform-admin",
+        "description": "Administra todas as organizações do TaskMind"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "taskmind-api-audience",
+      "description": "Põe a TaskMind API na audiência (aud) do token: sem isto, a API recusa o token",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "taskmind-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "taskmind-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "taskmind-api",
+      "name": "TaskMind API",
+      "description": "Só a audiência dos tokens: a API não pede token a ninguém",
+      "enabled": true,
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "taskmind-web",
+      "name": "TaskMind (navegador e CLI)",
+      "description": "Cliente público: authorization code com PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:*", "http://127.0.0.1:*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": ["basic", "profile", "email", "roles", "taskmind-api-audience"]
+    },
+    {
+      "clientId": "taskmind-logistics",
+      "name": "TaskMind Logistics",
+      "description": "Conta de serviço (client credentials) do módulo de logística",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${LOGISTICS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["basic", "roles", "taskmind-api-audience"]
+    }
+  ]
+}

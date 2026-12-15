@@ -15,6 +15,7 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Linha da tabela {@code tasks} (esquema em {@code db/migration}). Só a camada de persistência a conhece: o resto
@@ -27,6 +28,14 @@ class TaskEntity {
 
     @Id
     private Integer id;
+
+    /** Dona da tarefa; nunca muda. */
+    @Column(name = "organization_id", nullable = false, updatable = false)
+    private UUID organizationId;
+
+    /** Identificador do sistema de origem do cliente, único na organização (só no /api/v1). */
+    @Column(name = "external_id", length = 100)
+    private String externalId;
 
     /** Preenchida pelo banco (identity); usada só para ordenar. */
     @Column(name = "registration_order", insertable = false, updatable = false)
@@ -71,12 +80,25 @@ class TaskEntity {
         // exigido pelo JPA
     }
 
-    TaskEntity(int id) {
+    TaskEntity(int id, UUID organizationId) {
         this.id = id;
+        this.organizationId = organizationId;
     }
 
     Integer getId() {
         return id;
+    }
+
+    UUID getOrganizationId() {
+        return organizationId;
+    }
+
+    String getExternalId() {
+        return externalId;
+    }
+
+    void setExternalId(String externalId) {
+        this.externalId = externalId;
     }
 
     String getTitle() {

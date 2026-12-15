@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.taskmind.api.domain.Task;
 import com.taskmind.api.domain.enums.TaskStatus;
+import com.taskmind.api.tenancy.TenantContext;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -17,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -38,9 +40,18 @@ public abstract class TaskRepositoryContractTest {
         return 500;
     }
 
+    /** Escopo de organização da thread do teste (o repositório persistente exige um; o em memória o ignora). */
+    private TenantContext.Scope scope;
+
     @BeforeEach
     protected void setUpRepository() {
+        scope = TenantContext.open(TenantContext.LEGACY_ORGANIZATION, null);
         repo = newRepository();
+    }
+
+    @AfterEach
+    protected void closeScope() {
+        scope.close();
     }
 
     protected static StoredTask stored(int id, int priority) {
@@ -227,9 +238,11 @@ public abstract class TaskRepositoryContractTest {
                 int base = t * porThread;
                 tarefas.add(pool.submit(() -> {
                     largada.await();
-                    for (int i = 0; i < porThread; i++) {
-                        repo.save(stored(base + i, 1));
-                        repo.findAll();
+                    try (TenantContext.Scope s = TenantContext.open(TenantContext.LEGACY_ORGANIZATION, null)) {
+                        for (int i = 0; i < porThread; i++) {
+                            repo.save(stored(base + i, 1));
+                            repo.findAll();
+                        }
                     }
                     return null;
                 }));

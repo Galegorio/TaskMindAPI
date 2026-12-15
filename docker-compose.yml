@@ -1,10 +1,12 @@
-# API + PostgreSQL.
+# API + PostgreSQL + Keycloak (provedor de identidade do /api/v1), para desenvolvimento local.
 #
-#   docker compose up -d --build   # sobe os dois; a API espera o banco ficar saudável
+#   cp .env.example .env           # e preencha as senhas: sem elas o compose não sobe
+#   docker compose up -d --build   # sobe tudo; a API espera o banco ficar saudável
 #   docker compose up -d db        # só o banco, para rodar a API pela IDE ou com ./mvnw (perfil dev)
 #   docker compose down            # para (os dados ficam no volume); `down -v` apaga os dados
 #
-# Variáveis vêm do .env (modelo em .env.example). Os padrões abaixo servem só para desenvolvimento local.
+# O Keycloak roda em modo de desenvolvimento (start-dev, banco embutido): serve para testar o login, não para
+# produção. O realm vem de config/keycloak/taskmind-realm.json.
 name: taskmind
 
 services:
@@ -13,9 +15,10 @@ services:
     environment:
       POSTGRES_DB: taskmind
       POSTGRES_USER: ${DB_USERNAME:-taskmind}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-taskmind}
+      # obrigatória: sem senha padrão, um banco esquecido não fica com uma senha conhecida
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env (modelo em .env.example)}
     ports:
-      - "127.0.0.1:5432:5432" # só esta máquina: a senha padrão não pode ficar acessível pela rede
+      - "127.0.0.1:5432:5432" # só esta máquina: o banco não precisa ficar acessível pela rede
     volumes:
       - taskmind-db:/var/lib/postgresql/data
     healthcheck:
@@ -32,10 +35,14 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/taskmind
       DB_USERNAME: ${DB_USERNAME:-taskmind}
-      DB_PASSWORD: ${DB_PASSWORD:-taskmind}
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env (modelo em .env.example)}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      # Tokens do /api/v1: o "iss" é o endereço público do Keycloak; as chaves, a API busca pela rede interna
+      OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/taskmind
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/taskmind/protocol/openid-connect/certs
+      LEGACY_API_ENABLED: ${LEGACY_API_ENABLED:-true}
     ports:
-      - "127.0.0.1:${PORT:-8080}:8080" # só esta máquina: a API ainda não tem autenticação
+      - "127.0.0.1:${PORT:-8080}:8080" # só esta máquina: as rotas antigas (/api) não têm autenticação
     restart: unless-stopped
     # "healthy" só quando a API aceita tráfego e alcança o banco (grupo readiness do Actuator)
     healthcheck:
@@ -52,6 +59,25 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env}
+      # endereço público (vai no "iss" dos tokens); a API, na rede interna, usa keycloak:8080
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # usado pelo realm importado: segredo da conta de serviço do TaskMind Logistics
+      LOGISTICS_CLIENT_SECRET: ${LOGISTICS_CLIENT_SECRET:?defina LOGISTICS_CLIENT_SECRET no .env}
+    volumes:
+      - ./config/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   taskmind-db:

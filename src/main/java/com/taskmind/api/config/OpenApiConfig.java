@@ -1,8 +1,10 @@
 package com.taskmind.api.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
@@ -28,6 +30,9 @@ public class OpenApiConfig {
                 .version(version)
                 .description("Tarefas com ciclo de vida, dependências e priorização por estratégias. "
                         + "Todo erro sai como JSON com error, code e message.")
-                .license(new License().name("MIT").url("https://opensource.org/licenses/MIT")));
+                .license(new License().name("MIT").url("https://opensource.org/licenses/MIT")))
+                // /api/v1: token de acesso (JWT) do provedor de identidade, no cabeçalho Authorization
+                .components(new Components().addSecuritySchemes("bearer", new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
     }
 }
