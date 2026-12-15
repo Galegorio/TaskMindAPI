@@ -153,7 +153,7 @@ DB_URL=jdbc:postgresql://localhost:5432/taskmind DB_USERNAME=taskmind DB_PASSWOR
 ### Docker Compose (API + banco + Keycloak)
 
 ```bash
-cp .env.example .env   # preencha DB_PASSWORD, KEYCLOAK_ADMIN_PASSWORD e LOGISTICS_CLIENT_SECRET
+cp .env.example .env   # preencha DB_PASSWORD, DB_APP_PASSWORD, KEYCLOAK_ADMIN_PASSWORD e LOGISTICS_CLIENT_SECRET
 docker compose up -d --build
 ```
 

@@ -27,15 +27,38 @@ services:
       timeout: 3s
       retries: 10
 
-  api:
-    build: .
+  # Cria (ou atualiza a senha de) o login da API, sem poderes de administrador, a cada `up`. A API se conecta com
+  # ele; o dono das tabelas (DB_USERNAME) fica só para as migrações.
+  db-init:
+    image: postgres:16-alpine
     depends_on:
       db:
         condition: service_healthy
     environment:
+      PGHOST: db
+      PGDATABASE: taskmind
+      PGUSER: ${DB_USERNAME:-taskmind}
+      PGPASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env (modelo em .env.example)}
+      APP_USER: ${DB_APP_USERNAME:-taskmind_api}
+      APP_PASSWORD: ${DB_APP_PASSWORD:?defina DB_APP_PASSWORD no .env (modelo em .env.example)}
+    volumes:
+      - ./config/postgres/app-user.sql:/init/app-user.sql:ro
+    command: ["sh", "-c", "psql -q -v app_user=\"$$APP_USER\" -v app_password=\"$$APP_PASSWORD\" -f /init/app-user.sql"]
+    restart: "no"
+
+  api:
+    build: .
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
       DB_URL: jdbc:postgresql://db:5432/taskmind
-      DB_USERNAME: ${DB_USERNAME:-taskmind}
-      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env (modelo em .env.example)}
+      # a API roda com o login sem poderes; as migrações, com o dono das tabelas
+      DB_USERNAME: ${DB_APP_USERNAME:-taskmind_api}
+      DB_PASSWORD: ${DB_APP_PASSWORD:?defina DB_APP_PASSWORD no .env (modelo em .env.example)}
+      SPRING_FLYWAY_URL: jdbc:postgresql://db:5432/taskmind
+      SPRING_FLYWAY_USER: ${DB_USERNAME:-taskmind}
+      SPRING_FLYWAY_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env (modelo em .env.example)}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       # Tokens do /api/v1: o "iss" é o endereço público do Keycloak; as chaves, a API busca pela rede interna
       OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/taskmind

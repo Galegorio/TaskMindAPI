@@ -20,6 +20,12 @@ public class TestcontainersConfiguration {
 
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(IMAGE);
 
+    /** O container compartilhado, já iniciado (para testes que montam a conexão por conta própria). */
+    public static PostgreSQLContainer postgres() {
+        POSTGRES.start();
+        return POSTGRES;
+    }
+
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {

@@ -68,6 +68,8 @@ Testcontainers); quem garante os testes é o CI.
 | `DB_URL` | obrigatória (`dev`: `jdbc:postgresql://localhost:5432/taskmind`) | URL JDBC do PostgreSQL |
 | `DB_USERNAME` | obrigatória (`dev`: `taskmind`) | Usuário do banco |
 | `DB_PASSWORD` | obrigatória (`dev`: `taskmind`; com o banco do compose, a do `.env`) | Senha do banco |
+| `SPRING_FLYWAY_URL`, `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` | as de `DB_*` | Usuário das migrações, dono das tabelas. Em produção, use um diferente do da API: a API com um login membro de `taskmind_application` (migração `V6`), sem superusuário (como faz o compose: veja `config/postgres/app-user.sql`) |
+| `DB_APP_USERNAME`, `DB_APP_PASSWORD` | `taskmind_api`; senha obrigatória no compose | Login da API no compose, criado pelo serviço `db-init` |
 | `OIDC_ISSUER` | vazio (o `/api/v1` recusa todo token) | Emissor dos tokens, ex.: `http://localhost:8180/realms/taskmind` |
 | `OIDC_JWK_SET_URI` | vazio (descobre pelo emissor) | Chaves públicas, quando a API alcança o provedor por outro endereço |
 | `OIDC_AUDIENCE` | `taskmind-api` | Audiência exigida nos tokens |

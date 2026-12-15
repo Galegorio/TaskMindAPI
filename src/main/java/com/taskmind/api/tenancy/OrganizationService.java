@@ -180,13 +180,17 @@ public class OrganizationService {
                     "a organização das rotas antigas não pode ser excluída");
         }
         lockOrganization(organizationId);
-        if (jdbc.sql("SELECT count(*) FROM tasks WHERE organization_id = :id").param("id", organizationId)
-                .query(Long.class).single() > 0) {
-            throw new RuleViolationException("ORGANIZATION_NOT_EMPTY", Kind.CONFLICT, "OrganizationNotEmpty",
-                    "exclua as tarefas da organização antes de excluí-la");
+        // tarefas, histórico e identidades estão sob Row-Level Security: só dentro do escopo da organização
+        try (TenantContext.Scope scope = TenantContext.open(organizationId, user.subject())) {
+            if (jdbc.sql("SELECT count(*) FROM tasks WHERE organization_id = :id").param("id", organizationId)
+                    .query(Long.class).single() > 0) {
+                throw new RuleViolationException("ORGANIZATION_NOT_EMPTY", Kind.CONFLICT, "OrganizationNotEmpty",
+                        "exclua as tarefas da organização antes de excluí-la");
+            }
+            jdbc.sql("DELETE FROM task_history WHERE organization_id = :id").param("id", organizationId).update();
+            jdbc.sql("DELETE FROM task_identities WHERE organization_id = :id").param("id", organizationId)
+                    .update();
         }
-        jdbc.sql("DELETE FROM task_history WHERE organization_id = :id").param("id", organizationId).update();
-        jdbc.sql("DELETE FROM task_identities WHERE organization_id = :id").param("id", organizationId).update();
         jdbc.sql("DELETE FROM organizations WHERE id = :id").param("id", organizationId).update();
     }
 
