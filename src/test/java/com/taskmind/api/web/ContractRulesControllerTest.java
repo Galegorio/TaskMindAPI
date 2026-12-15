@@ -163,4 +163,26 @@ class ContractRulesControllerTest {
                 .andExpect(jsonPath("$.reason").value("COMPLETED_DEPENDENTS"))
                 .andExpect(jsonPath("$.dependents[0]").value(2));
     }
+
+    // ---------- instantes e textos vazios ----------
+
+    @Test
+    void instanteQueNaoEhTextoIsoDa400ENaoMudaOPrazo() throws Exception {
+        createTask(1, ",\"dueAt\":\"2026-12-02T12:00:00Z\"");
+        for (String value : new String[] {"5", "1.5", "1e400", "\"1893456000\"", "\"\"", "\" \""}) {
+            patchTask(1, "{\"dueAt\":" + value + "}").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ApiExceptionHandler.MALFORMED_REQUEST))
+                    .andExpect(jsonPath("$.message").value(containsString("dueAt: valor inválido")));
+            createTask(2, ",\"dueAt\":" + value).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/tasks/1")).andExpect(jsonPath("$.dueAt").value("2026-12-02T12:00:00Z"));
+        patchTask(1, "{\"dueAt\":\"2026-12-02T12:00:00-03:00\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueAt").value("2026-12-02T15:00:00Z"));
+    }
+
+    @Test
+    void prioridadeVaziaNoPatchDa422EmVezDeSerIgnorada() throws Exception {
+        createTask(1, "");
+        patchTask(1, "{\"priority\":\"\"}").andExpect(status().isUnprocessableEntity());
+    }
 }

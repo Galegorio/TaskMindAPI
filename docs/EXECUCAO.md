@@ -48,11 +48,12 @@ docker compose down             # os dados ficam no volume taskmind-db; `down -v
 ```
 
 Usuário, senha, porta e perfil vêm do `.env` (modelo em `.env.example`); sem ele, valem os padrões locais do
-`docker-compose.yml`. A imagem sozinha também funciona, desde que receba o banco:
+`docker-compose.yml`. A API só responde nesta máquina (`127.0.0.1`), porque ainda não tem
+autenticação. A imagem sozinha também funciona, desde que receba o banco:
 
 ```
 docker build -t taskmind-api .
-docker run --rm -p 8080:8080 -e DB_URL=jdbc:postgresql://host:5432/taskmind   -e DB_USERNAME=taskmind -e DB_PASSWORD=... taskmind-api
+docker run --rm -p 127.0.0.1:8080:8080 -e DB_URL=jdbc:postgresql://host:5432/taskmind -e DB_USERNAME=taskmind -e DB_PASSWORD=... taskmind-api
 ```
 
 A imagem usa o perfil `prod` por padrão. O `docker build` não roda os testes (eles precisam de Docker para o

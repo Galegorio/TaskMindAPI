@@ -221,6 +221,9 @@ Em `INVALID_DEPENDENCY`, `reason` diz o motivo: `SELF_DEPENDENCY`, `DUPLICATE`, 
 Campo desconhecido no corpo (ex.: `"titel"`) dá 400, assim como número no lugar do nome de um estado ou estratégia
 (ex.: `"status": 3`).
 
+Instantes (`dueAt`, `now`, `createdAt`) só em texto ISO-8601 com fuso: número ou texto vazio dá 400. Para apagar o
+prazo, envie `null`.
+
 Números são estritos: valor com casas decimais em campo inteiro (ex.: `"priority": 3.7`) dá 400 em vez de ser
 truncado.
 
