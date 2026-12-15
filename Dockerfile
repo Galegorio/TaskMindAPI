@@ -14,7 +14,11 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests
 # Estágio 2: imagem final, só com o JRE e sem root
 FROM eclipse-temurin:17-jre
 WORKDIR /app
-RUN useradd --system --uid 10001 taskmind
+# Correções de segurança do sistema publicadas depois da imagem base (o CI barra HIGH/CRITICAL com correção)
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 taskmind
 COPY --from=build /app/target/taskmind-api-*.jar app.jar
 USER taskmind
 EXPOSE 8080

@@ -37,6 +37,13 @@ services:
     ports:
       - "127.0.0.1:${PORT:-8080}:8080" # só esta máquina: a API ainda não tem autenticação
     restart: unless-stopped
+    # "healthy" só quando a API aceita tráfego e alcança o banco (grupo readiness do Actuator)
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
     # Hardening: a API roda sem root (Dockerfile), não precisa de nenhuma capability nem de escrever fora de /tmp
     security_opt:
       - no-new-privileges:true
