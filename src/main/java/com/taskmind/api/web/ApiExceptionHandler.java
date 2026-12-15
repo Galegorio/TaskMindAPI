@@ -1,10 +1,12 @@
 package com.taskmind.api.web;
 
 import com.taskmind.api.domain.exception.DomainException;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -136,10 +138,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "a tarefa foi alterada por outra requisição ao mesmo tempo; recarregue e tente de novo");
     }
 
-    /** Restrição do esquema (chave duplicada, chave estrangeira, faixa). Os detalhes do banco ficam só no log. */
+    /**
+     * Restrição do esquema (chave duplicada, chave estrangeira, faixa). Nem o corpo nem o log levam a mensagem do
+     * banco: a do PostgreSQL traz os valores gravados (ex.: "Failing row contains (...)", com título e descrição).
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> dataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("restrição do banco violada: {}", ex.getMostSpecificCause().getMessage());
+        log.warn("restrição do banco violada: {}", violation(ex));
         return error(HttpStatus.CONFLICT, "DataConflict", DATA_CONFLICT,
                 "a operação conflita com o estado atual dos dados; recarregue e tente de novo");
     }
@@ -174,7 +179,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "erro interno; tente novamente mais tarde");
     }
 
-    /** Switch exaustivo: um {@link DomainException.Kind} novo não compila sem ganhar um status aqui. */
+    /** Só o que identifica a regra violada (nome da restrição e SQLState), sem nenhum valor dos dados. */
+    static String violation(Throwable ex) {
+        String constraint = null;
+        String sqlState = null;
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (constraint == null && t instanceof ConstraintViolationException c) {
+                constraint = c.getConstraintName();
+            }
+            if (sqlState == null && t instanceof SQLException s) {
+                sqlState = s.getSQLState();
+            }
+        }
+        return "constraint=" + constraint + ", sqlState=" + sqlState;
+    }
+
+    /** Switch exaustivo:um {@link DomainException.Kind} novo não compila sem ganhar um status aqui. */
     static HttpStatus statusOf(DomainException.Kind kind) {
         return switch (kind) {
             case NOT_FOUND -> HttpStatus.NOT_FOUND;

@@ -137,6 +137,20 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    void logDeRestricaoVioladaNaoLevaOsValoresGravados() {
+        java.sql.SQLException banco = new java.sql.SQLException(
+                "new row violates check constraint \"tasks_title_not_blank\" Failing row contains (1, segredo)",
+                "23514");
+        var ex = new org.springframework.dao.DataIntegrityViolationException("could not execute statement",
+                new org.hibernate.exception.ConstraintViolationException("insert", banco, "tasks_title_not_blank"));
+        String log = ApiExceptionHandler.violation(ex);
+        assertEquals("constraint=tasks_title_not_blank, sqlState=23514", log);
+        assertFalse(log.contains("segredo"));
+        assertEquals("constraint=null, sqlState=null",
+                ApiExceptionHandler.violation(new org.springframework.dao.DataIntegrityViolationException("x")));
+    }
+
+    @Test
     void erroInesperadoDevolve500SemVazarDetalhes() {
         ResponseEntity<Map<String, Object>> r = handler.unexpected(new IllegalStateException("senha=segredo"));
         check(r, 500, "InternalError", ApiExceptionHandler.INTERNAL_ERROR);

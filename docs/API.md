@@ -207,6 +207,7 @@ fazer), `message` (legível) e, quando houver, campos extras. Erros de entrada t
 | A tarefa foi alterada por outra requisição ao mesmo tempo (releia e tente de novo) | 409 | `{"error":"ConcurrentModification","code":"CONCURRENT_MODIFICATION","message":"..."}` |
 | `If-Match` de uma versão antiga da tarefa | 412 | `{"error":"TaskChangedException","code":"TASK_CHANGED","message":"...","taskId":1}` |
 | O banco recusou a gravação por uma restrição (ex.: duas criações simultâneas com o mesmo ID) | 409 | `{"error":"DataConflict","code":"DATA_CONFLICT","message":"..."}` (detalhes só no log) |
+| Corpo maior que o limite (1 MB; 4 MB no `POST /api/prioritization/rank`) | 413 | `{"error":"PayloadTooLarge","code":"PAYLOAD_TOO_LARGE","message":"..."}` (recusado antes de ler o corpo) |
 | Sem conexão com o banco (tente de novo) | 503 | `{"error":"ServiceUnavailable","code":"DATABASE_UNAVAILABLE","message":"..."}` |
 | Autodependência, duplicata ou dependência inexistente | 422 | `{"error":"InvalidDependencyException","code":"INVALID_DEPENDENCY","message":"1 depende de 99, que não existe","reason":"UNKNOWN_DEPENDENCY","taskId":1,"dependencyId":99}` |
 | Rota inexistente, método ou tipo de conteúdo não suportado | 404 / 405 / 415 | `{"error":"MethodNotAllowed","code":"METHOD_NOT_ALLOWED","message":"..."}` (o 405 traz o cabeçalho `Allow`) |

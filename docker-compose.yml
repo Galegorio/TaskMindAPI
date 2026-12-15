@@ -37,6 +37,14 @@ services:
     ports:
       - "127.0.0.1:${PORT:-8080}:8080" # só esta máquina: a API ainda não tem autenticação
     restart: unless-stopped
+    # Hardening: a API roda sem root (Dockerfile), não precisa de nenhuma capability nem de escrever fora de /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
 
 volumes:
   taskmind-db:
