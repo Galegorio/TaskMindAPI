@@ -9,10 +9,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -28,8 +30,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <p>Roda depois do Spring Security, para usar o usuário já validado (um token falso não escolhe o balde). O IP é o
  * da conexão: atrás de um proxy, configure {@code server.forward-headers-strategy} para ele vir do proxy confiável.
  *
- * <p>O estado é da instância: com N instâncias, o limite efetivo é N vezes o configurado. Para um limite global, use
- * o do gateway na frente da API.
+ * <p>Onde ficam os baldes ({@code taskmind.rate-limit.store}): {@code memory} (padrão), na instância, de modo que com N
+ * instâncias o limite efetivo é N vezes o configurado; {@code database}, no PostgreSQL ({@link DatabaseRateLimiter}),
+ * um limite só para todas as instâncias, ao custo de uma escrita por requisição.
  */
 @Component
 public final class RateLimitFilter extends OncePerRequestFilter {
@@ -44,15 +47,25 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     private final double refillPerNano;
     private final LongSupplier nanoTime;
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final DatabaseRateLimiter database;
 
     @Autowired
     public RateLimitFilter(@Value("${taskmind.rate-limit.enabled:true}") boolean enabled,
             @Value("${taskmind.rate-limit.capacity:120}") int capacity,
-            @Value("${taskmind.rate-limit.refill-per-second:20}") double refillPerSecond) {
-        this(enabled, capacity, refillPerSecond, System::nanoTime);
+            @Value("${taskmind.rate-limit.refill-per-second:20}") double refillPerSecond,
+            @Value("${taskmind.rate-limit.store:memory}") String store, ObjectProvider<JdbcClient> jdbc) {
+        this(enabled, capacity, refillPerSecond, System::nanoTime, switch (store) {
+            case "memory" -> null;
+            case "database" -> jdbc.getObject();
+            default -> throw new IllegalArgumentException("taskmind.rate-limit.store: use memory ou database");
+        });
     }
 
     RateLimitFilter(boolean enabled, int capacity, double refillPerSecond, LongSupplier nanoTime) {
+        this(enabled, capacity, refillPerSecond, nanoTime, null);
+    }
+
+    RateLimitFilter(boolean enabled, int capacity, double refillPerSecond, LongSupplier nanoTime, JdbcClient jdbc) {
         if (capacity < 1 || !(refillPerSecond > 0)) {
             throw new IllegalArgumentException("capacity >= 1 e refill-per-second > 0");
         }
@@ -60,6 +73,7 @@ public final class RateLimitFilter extends OncePerRequestFilter {
         this.capacity = capacity;
         this.refillPerNano = refillPerSecond / NANOS_PER_SECOND;
         this.nanoTime = nanoTime;
+        this.database = jdbc == null ? null : new DatabaseRateLimiter(jdbc, capacity, refillPerSecond, nanoTime);
     }
 
     @Override
@@ -95,6 +109,9 @@ public final class RateLimitFilter extends OncePerRequestFilter {
 
     /** Gasta uma ficha do balde do cliente. @return 0 se havia ficha; senão, quanto falta (ns) para a próxima */
     long take(String key) {
+        if (database != null) {
+            return database.take(key);
+        }
         long now = nanoTime.getAsLong();
         if (buckets.size() >= MAX_TRACKED_CLIENTS) {
             buckets.values().removeIf(b -> b.isFull(now));

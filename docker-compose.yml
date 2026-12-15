@@ -41,6 +41,7 @@ services:
       OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/taskmind
       OIDC_JWK_SET_URI: http://keycloak:8080/realms/taskmind/protocol/openid-connect/certs
       LEGACY_API_ENABLED: ${LEGACY_API_ENABLED:-true}
+      RATE_LIMIT_STORE: ${RATE_LIMIT_STORE:-database}
     ports:
       - "127.0.0.1:${PORT:-8080}:8080" # só esta máquina: as rotas antigas (/api) não têm autenticação
     restart: unless-stopped

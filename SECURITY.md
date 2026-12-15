@@ -22,8 +22,9 @@ desligá-las (`LEGACY_API_ENABLED=false`, que as faz responder `410`):
 | Autenticação (`/api/v1`) | JWT validado pela assinatura (JWKS do provedor), emissor, validade, audiência (`taskmind-api`) e `sub`. Sem provedor configurado, todo token é recusado (o v1 fica fechado, não aberto). Sem sessão nem cookie. |
 | Autorização (`/api/v1`) | Papéis por organização (OWNER, ADMIN, MANAGER, MEMBER, COURIER, VIEWER) checados no serviço. Quem não participa recebe 404, sem revelar se a organização existe. A organização nunca fica sem dono. |
 | Multi-tenant | Toda consulta e escrita de tarefas é filtrada pela organização em vigor; fora de um escopo, o repositório falha (não devolve dados de todas). O lock do grafo é por organização. Um id interno pertence a uma única organização para sempre. |
+| Row-Level Security | Segunda barreira, no PostgreSQL (migração `V4`): com uma organização em vigor, a conexão assume o papel `taskmind_tenant` (sem posse das tabelas) e `taskmind.organization`; as políticas de `tasks`, `task_history`, `task_identities` e `task_dependencies` escondem as linhas das outras organizações e recusam escrita com a organização errada, mesmo numa consulta que esqueça o filtro. A troca é conferida antes de cada comando, e a conexão volta ao usuário de login ao sair do escopo (não leva a organização de volta ao pool). |
 | Identificadores (`/api/v1`) | UUID gerado pelo servidor; o id interno não sai nem em mensagens de erro. O histórico guarda o autor (`sub`) e continua ligado à identidade e à organização originais depois da exclusão. |
-| Limites | 120 requisições de rajada e 20/s por cliente (`429` com `Retry-After`); cotas de organizações por usuário, membros e tarefas por organização; paginação obrigatória (máximo 200) no v1. |
+| Limites | 120 requisições de rajada e 20/s por cliente (`429` com `Retry-After`), por instância (`RATE_LIMIT_STORE=memory`) ou no PostgreSQL para todas as instâncias juntas (`database`, padrão no `docker-compose.yml`; se o banco falhar, a requisição passa e o erro vai ao log); cotas de organizações por usuário, membros e tarefas por organização; paginação obrigatória (máximo 200) no v1. |
 | Concorrência (`/api/v1`) | `If-Match` obrigatório em alterações (`428` sem ele, `412` com versão velha). |
 | Entrada | Corpo limitado a 1 MiB (4 MiB em `/api/prioritization/rank`), inclusive em envio *chunked*: acima disso, `413`. Validação de tamanho e formato dos campos; JSON com campos desconhecidos é recusado. |
 | Concorrência | `ETag`/`If-Match` e versão otimista (`@Version`) contra atualização perdida; *advisory lock* do PostgreSQL nas operações que precisam ser serializadas. |
@@ -37,15 +38,16 @@ desligá-las (`LEGACY_API_ENABLED=false`, que as faz responder `410`):
 ## Limitações conhecidas
 
 1. Rotas antigas sem autenticação, enquanto não forem desligadas.
-2. O limite de requisições é por instância; com várias, use também o do gateway.
-3. Ainda não há workspaces dentro da organização, nem *Row-Level Security* no PostgreSQL como segunda barreira (o
-   isolamento é feito pela aplicação, em um único repositório, coberto por testes).
-4. O Keycloak do `docker-compose.yml` roda em modo de desenvolvimento (banco embutido, HTTP): em produção, use um
+2. Com `RATE_LIMIT_STORE=memory` (padrão fora do compose), o limite é por instância.
+3. Ainda não há workspaces dentro da organização.
+4. A migração `V4` cria o papel `taskmind_tenant`, o que exige `CREATEROLE` do usuário das migrações.
+   `taskmind.tenancy.row-level-security=false` desliga a troca de papel e, com ela, essa segunda barreira.
+5. O Keycloak do `docker-compose.yml` roda em modo de desenvolvimento (banco embutido, HTTP): em produção, use um
    Keycloak com banco próprio e HTTPS.
 
 ## Próximos passos
 
-1. Desligar as rotas antigas depois da migração dos clientes (data em `taskmind.legacy-api.sunset`).
-2. *Row-Level Security* no PostgreSQL, com a organização da conexão vinda do escopo da requisição.
-3. Workspaces dentro da organização.
-4. Limite de requisições compartilhado entre instâncias (Redis ou gateway).
+1. Desligar as rotas antigas depois da migração dos clientes (data em `taskmind.legacy-api.sunset`, 30/06/2027;
+   antes disso, `LEGACY_API_ENABLED=false` já as desliga).
+2. Workspaces dentro da organização.
+3. Usuário de banco separado para as migrações (dono das tabelas) e para a aplicação.

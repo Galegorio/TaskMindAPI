@@ -263,10 +263,11 @@ public class JpaTaskRepository implements TaskRepository {
                         INSERT INTO task_identities (task_id, organization_id) VALUES (:id, :org)
                         ON CONFLICT (task_id) DO NOTHING""")
                 .setParameter("id", id).setParameter("org", org).executeUpdate();
-        Object owner = em.createNativeQuery("SELECT organization_id FROM task_identities WHERE task_id = :id",
+        // com Row-Level Security, o id de outra organização nem aparece: lista vazia também é "de outra"
+        List<?> owner = em.createNativeQuery("SELECT organization_id FROM task_identities WHERE task_id = :id",
                         UUID.class)
-                .setParameter("id", id).getSingleResult();
-        if (!org.equals(owner)) {
+                .setParameter("id", id).getResultList();
+        if (!owner.equals(List.of(org))) {
             throw new DuplicateTaskException(id);
         }
     }

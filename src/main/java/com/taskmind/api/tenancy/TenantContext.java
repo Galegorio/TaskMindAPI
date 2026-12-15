@@ -67,6 +67,21 @@ public final class TenantContext {
     }
 
     /**
+     * Sai de qualquer organização até o {@link Scope} ser fechado: manutenção que precisa enxergar todas (com Row-Level
+     * Security, a conexão volta ao dono das tabelas).
+     */
+    public static Scope suspend() {
+        Current previous = CURRENT.get();
+        CURRENT.remove();
+        return new Scope(previous);
+    }
+
+    /** O escopo em vigor, ou {@code null} se nenhum está aberto nesta thread. */
+    public static Current current() {
+        return CURRENT.get();
+    }
+
+    /**
      * O escopo em vigor.
      *
      * @throws IllegalStateException nenhum escopo aberto nesta thread

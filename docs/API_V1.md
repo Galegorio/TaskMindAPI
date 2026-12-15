@@ -102,7 +102,7 @@ Caminhos relativos a `/organizations/{org}`.
 
 | Limite | Padrão | Ao passar |
 |---|---|---|
-| Requisições por cliente (usuário do token ou IP), por instância | 120 de rajada, 20 por segundo | `429 RATE_LIMITED` com `Retry-After` |
+| Requisições por cliente (usuário do token ou IP); por instância ou, com `RATE_LIMIT_STORE=database`, somando todas | 120 de rajada, 20 por segundo | `429 RATE_LIMITED` com `Retry-After` |
 | Organizações criadas por usuário | 10 | `409 QUOTA_EXCEEDED` |
 | Membros por organização | 1000 | `409 QUOTA_EXCEEDED` |
 | Tarefas por organização | 100.000 | `409 QUOTA_EXCEEDED` |

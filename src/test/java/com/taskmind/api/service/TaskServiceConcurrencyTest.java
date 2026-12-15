@@ -58,7 +58,9 @@ class TaskServiceConcurrencyTest {
     }
 
     private void reset() {
-        jdbc.execute("TRUNCATE TABLE task_history, task_dependencies, tasks, task_identities");
+        try (TenantContext.Scope dono = TenantContext.suspend()) { // limpeza como dono das tabelas
+            jdbc.execute("TRUNCATE TABLE task_history, task_dependencies, tasks, task_identities");
+        }
     }
 
     private static Task t(int id) {

@@ -9,6 +9,7 @@ import com.taskmind.api.repository.StoredTask;
 import com.taskmind.api.repository.TaskRepository;
 import com.taskmind.api.repository.TaskRepositoryContractTest;
 import com.taskmind.api.support.IntegrationTest;
+import com.taskmind.api.tenancy.TenantContext;
 import java.time.Instant;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -80,18 +81,23 @@ class JpaTaskRepositoryTest extends TaskRepositoryContractTest {
     void restricoesDoEsquemaBarramDadosInvalidosMesmoSemPassarPeloDominio() {
         String insert = "INSERT INTO tasks (id, title, priority, status, created_at, updated_at, completed_at) "
                 + "VALUES (?, ?, ?, ?, now(), now(), ?)";
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(insert, 1, "x", 9, "PENDING", null));
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(insert, 1, " ", 3, "PENDING", null));
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(insert, 1, "x", 3, "BLOCKED", null));
-        assertThrows(DataIntegrityViolationException.class,
-                () -> jdbc.update(insert, 1, "x", 3, "COMPLETED", null)); // concluída sem completed_at
-        assertThrows(DataIntegrityViolationException.class,
-                () -> jdbc.update(insert, 1, "x", 3, "PENDING", java.sql.Timestamp.from(Instant.now())));
+        // SQL cru como dono das tabelas: dentro da organização, a política de RLS recusaria antes das restrições
+        try (TenantContext.Scope dono = TenantContext.suspend()) {
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(insert, 1, "x", 9, "PENDING", null));
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(insert, 1, " ", 3, "PENDING", null));
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(insert, 1, "x", 3, "BLOCKED", null));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> jdbc.update(insert, 1, "x", 3, "COMPLETED", null)); // concluída sem completed_at
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> jdbc.update(insert, 1, "x", 3, "PENDING", java.sql.Timestamp.from(Instant.now())));
+        }
         jpa.save(stored(1, 1));
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-                "INSERT INTO task_dependencies (task_id, position, depends_on_id) VALUES (1, 0, 1)"));
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-                "INSERT INTO task_dependencies (task_id, position, depends_on_id) VALUES (1, 0, 99)"));
+        try (TenantContext.Scope dono = TenantContext.suspend()) {
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                    "INSERT INTO task_dependencies (task_id, position, depends_on_id) VALUES (1, 0, 1)"));
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                    "INSERT INTO task_dependencies (task_id, position, depends_on_id) VALUES (1, 0, 99)"));
+        }
     }
 
     @Test

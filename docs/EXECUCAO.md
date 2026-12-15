@@ -72,6 +72,7 @@ Testcontainers); quem garante os testes é o CI.
 | `OIDC_JWK_SET_URI` | vazio (descobre pelo emissor) | Chaves públicas, quando a API alcança o provedor por outro endereço |
 | `OIDC_AUDIENCE` | `taskmind-api` | Audiência exigida nos tokens |
 | `LEGACY_API_ENABLED` | `true` | `false` desliga as rotas antigas (`410 Gone`) |
+| `RATE_LIMIT_STORE` | `memory` (`database` no compose) | Onde ficam os baldes do limite de requisições: na instância ou no PostgreSQL (um limite só para todas as instâncias) |
 | `KEYCLOAK_ADMIN_PASSWORD`, `LOGISTICS_CLIENT_SECRET` | obrigatórias no compose | Administrador do Keycloak e segredo da conta de serviço do Logistics |
 
 `.env.example` lista as variáveis; o `.env` real fica fora do Git. O Spring não lê `.env` sozinho: exporte as
